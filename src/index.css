@@ -1,0 +1,31 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  background: #07080b;
+  color: #c9d1dc;
+  -webkit-font-smoothing: antialiased;
+  font-family: Inter, Roboto, system-ui, sans-serif;
+}
+
+/* Dim studio backdrop: monitor speakers left/right, desk glow */
+.studio-bg {
+  background:
+    radial-gradient(ellipse 60% 40% at 50% 100%, rgba(40, 46, 58, 0.55), transparent 70%),
+    radial-gradient(circle at 6% 55%, #15171c 0 110px, #0b0c0f 111px 150px, transparent 151px),
+    radial-gradient(circle at 94% 55%, #15171c 0 110px, #0b0c0f 111px 150px, transparent 151px),
+    linear-gradient(180deg, #1a1d23 0%, #0d0f13 55%, #08090b 100%);
+}
+
+select option {
+  background: #161a21;
+}
+
+canvas {
+  display: block;
+}
