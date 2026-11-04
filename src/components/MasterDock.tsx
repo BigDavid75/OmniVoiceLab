@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { usePlugin, type MacroId } from '../state/store';
-import { engine } from '../audio/engine';
+import { engine } from '../audio/host';
 import { meterPos, readLevel, readSpectrum, readWave } from '../audio/levels';
 import { useCanvas } from '../hooks/useCanvas';
 
@@ -53,15 +53,15 @@ function IOScope() {
       ctx.lineWidth = 1;
       ctx.stroke();
     };
-    draw(readWave(engine.started ? engine.inputAnalyser : undefined), 'rgba(200,205,215,0.7)', true);
+    draw(readWave('input'), 'rgba(200,205,215,0.7)', true);
     ctx.shadowColor = '#3EE6D6';
     ctx.shadowBlur = 6;
-    draw(readWave(engine.started ? engine.outputAnalyser : undefined), 'rgba(62,230,214,0.9)', false);
+    draw(readWave('output'), 'rgba(62,230,214,0.9)', false);
     ctx.shadowBlur = 0;
 
     const H = hold.current;
-    const L = readLevel(engine.started ? engine.outL : undefined);
-    const R = readLevel(engine.started ? engine.outR : undefined);
+    const L = readLevel('outL');
+    const R = readLevel('outR');
     H.l = Math.max(meterPos(L.rms), H.l * 0.92);
     H.r = Math.max(meterPos(R.rms), H.r * 0.92);
     H.lp = Math.max(meterPos(L.peak), H.lp - 0.004);
@@ -79,10 +79,10 @@ function SpectralVibe() {
   const [hold, setHold] = useState(false);
   const ref = useCanvas((ctx, w, h) => {
     const S = st.current;
-    const spec = readSpectrum(engine.started ? engine.outputAnalyser : undefined);
+    const spec = readSpectrum('output');
     const meterW = 10;
     const gw = w - meterW - 10;
-    const nyq = engine.ctx ? engine.ctx.sampleRate / 2 : 24000;
+    const nyq = (engine.info().sampleRate ?? 48000) / 2;
     const bins = spec ? spec.length : 1024;
     for (let i = 0; i < BARS; i++) {
       const f0 = 40 * Math.pow(16000 / 40, i / BARS);
@@ -112,7 +112,7 @@ function SpectralVibe() {
       ctx.fillRect(i * bw + 0.5, h - S.peaks[i] * (h - 8) - 1.5, bw - 1.2, 1.2);
     }
     // overall level meter
-    const lv = meterPos(readLevel(engine.started ? engine.outputAnalyser : undefined).rms);
+    const lv = meterPos(readLevel('output').rms);
     drawVMeter(ctx, w - meterW, 4, 6, h - 8, lv, lv);
     if (S.hover >= 0) {
       const f = 40 * Math.pow(16000 / 40, (S.hover + 0.5) / BARS);

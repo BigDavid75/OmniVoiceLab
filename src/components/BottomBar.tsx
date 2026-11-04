@@ -1,5 +1,7 @@
 import { usePlugin } from '../state/store';
+import { isPlugin } from '../audio/host';
 import { useCpu } from '../hooks/useCpu';
+import { useHostStatus } from '../hooks/useHostStatus';
 import { PulseLogo, Play, Pause, Close } from './ui/Icons';
 import type { useTransport } from '../hooks/useTransport';
 
@@ -9,6 +11,7 @@ export function BottomBar({ transport }: { transport: ReturnType<typeof useTrans
   const setFlag = usePlugin((s) => s.setFlag);
   const source = usePlugin((s) => s.source);
   const cpu = useCpu();
+  const host = useHostStatus();
   const { playing, recording, play, record, take, clearTake } = transport;
 
   const btn = 'h-[30px] rounded-md border border-[#353B47] bg-gradient-to-b from-[#262B34] to-[#1B1F26] text-[12.5px] text-ink shadow-[inset_0_1px_0_rgba(255,255,255,.06)] transition-colors hover:border-[#4B5363] hover:text-white';
@@ -26,13 +29,24 @@ export function BottomBar({ transport }: { transport: ReturnType<typeof useTrans
           </button>
         </div>
       )}
-      {!take && (
+      {!take && isPlugin && (
+        <div className="absolute left-3 font-mono text-[10px] text-dim">
+          HOST: {host.wrapper} · {host.sampleRate ? `${(host.sampleRate / 1000).toFixed(1)} kHz` : '—'} · {host.blockSize ?? '—'} smp
+        </div>
+      )}
+      {!take && !isPlugin && (
         <div className="absolute left-3 font-mono text-[10px] text-dim">
           SRC: {source === 'demo' ? 'Demo Singer' : 'Microphone'} · <kbd className="text-ink/70">Space</kbd> play · <kbd className="text-ink/70">R</kbd> rec
         </div>
       )}
 
       <div className="flex items-center gap-3">
+        {isPlugin ? (
+          <span className="flex h-[30px] items-center gap-2 rounded-md border border-[#353B47] bg-black/30 px-3 text-[12px] text-ink" title="Transport is controlled by the host">
+            <span className={`h-2 w-2 rounded-full ${host.started ? 'bg-neon-cyan shadow-[0_0_8px_#3EE6D6]' : 'bg-[#4A515E]'}`} />
+            {host.started ? 'Connected' : 'Connecting…'}
+          </span>
+        ) : (
         <div className="flex overflow-hidden rounded-md border border-[#353B47]">
           <button type="button" aria-label={playing ? 'Pause' : 'Play'} aria-pressed={playing} onClick={play} className={`flex h-[30px] w-11 items-center justify-center bg-gradient-to-b from-[#262B34] to-[#1B1F26] hover:text-white ${playing ? 'text-neon-cyan' : 'text-ink'}`}>
             {playing ? <Pause size={14} /> : <Play size={14} />}
@@ -41,6 +55,7 @@ export function BottomBar({ transport }: { transport: ReturnType<typeof useTrans
             <span className={`h-3 w-3 rounded-full bg-[#FF3B47] ${recording ? 'animate-pulse shadow-[0_0_10px_#FF3B47]' : ''}`} />
           </button>
         </div>
+        )}
         <button type="button" aria-pressed={bypassAll} onClick={toggleBypassAll} className={`${btn} px-4 ${bypassAll ? '!border-[#FF5A6E] !text-[#FF8A98]' : ''}`}>
           Bypass All
         </button>

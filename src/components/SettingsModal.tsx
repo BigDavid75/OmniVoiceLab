@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { usePlugin, type InputSource } from '../state/store';
-import { engine } from '../audio/engine';
+import { engine, isPlugin } from '../audio/host';
 import { Close } from './ui/Icons';
 
 export function SettingsModal() {
@@ -18,7 +18,7 @@ export function SettingsModal() {
   }, [open, setFlag]);
 
   if (!open) return null;
-  const ctx = engine.ctx;
+  const info = engine.info();
 
   const chooseSource = async (src: InputSource) => {
     setErr(null);
@@ -39,41 +39,62 @@ export function SettingsModal() {
             <Close size={16} />
           </button>
         </div>
+        {isPlugin ? (
+          <div className={row}>
+            <div>
+              <div className="text-[12.5px] text-ink">Running as {info.wrapper} plugin</div>
+              <div className="text-[10.5px] text-dim">Audio input, transport and buffer size are controlled by the {info.wrapper === 'Standalone' ? 'audio device settings' : 'host DAW'}.</div>
+            </div>
+            {info.wrapper === 'Standalone' && (
+              <button type="button" className={opt(false)} onClick={() => engine.openAudioSettings?.()}>
+                Audio / MIDI Settings…
+              </button>
+            )}
+          </div>
+        ) : (
+          <>
         <div className={row}>
-          <div>
-            <div className="text-[12.5px] text-ink">Input source</div>
-            <div className="text-[10.5px] text-dim">Use headphones with the microphone to avoid feedback.</div>
+            <div>
+              <div className="text-[12.5px] text-ink">Input source</div>
+              <div className="text-[10.5px] text-dim">Use headphones with the microphone to avoid feedback.</div>
+            </div>
+            <div className="flex gap-2">
+              <button type="button" className={opt(source === 'demo')} onClick={() => chooseSource('demo')}>
+                Demo Singer
+              </button>
+              <button type="button" className={opt(source === 'mic')} onClick={() => chooseSource('mic')}>
+                Microphone
+              </button>
+            </div>
           </div>
-          <div className="flex gap-2">
-            <button type="button" className={opt(source === 'demo')} onClick={() => chooseSource('demo')}>
-              Demo Singer
-            </button>
-            <button type="button" className={opt(source === 'mic')} onClick={() => chooseSource('mic')}>
-              Microphone
-            </button>
+          {err && <p className="pt-2 text-[11px] text-[#FF8A98]">{err}</p>}
+          <div className={row}>
+            <div>
+              <div className="text-[12.5px] text-ink">Latency mode</div>
+              <div className="text-[10.5px] text-dim">Applies the next time the audio engine is created (reload).</div>
+            </div>
+            <select value={latency} onChange={(e) => setFlag({ latencyHint: e.target.value as typeof latency })} className="rounded-md border border-[#353B47] bg-[#0E1015] px-2 py-1 text-[12px] text-ink">
+              <option value="interactive">Low latency</option>
+              <option value="balanced">Balanced</option>
+              <option value="playback">Safe (playback)</option>
+            </select>
           </div>
-        </div>
-        {err && <p className="pt-2 text-[11px] text-[#FF8A98]">{err}</p>}
-        <div className={row}>
-          <div>
-            <div className="text-[12.5px] text-ink">Latency mode</div>
-            <div className="text-[10.5px] text-dim">Applies the next time the audio engine is created (reload).</div>
-          </div>
-          <select value={latency} onChange={(e) => setFlag({ latencyHint: e.target.value as typeof latency })} className="rounded-md border border-[#353B47] bg-[#0E1015] px-2 py-1 text-[12px] text-ink">
-            <option value="interactive">Low latency</option>
-            <option value="balanced">Balanced</option>
-            <option value="playback">Safe (playback)</option>
-          </select>
-        </div>
+          </>
+        )}
         <div className={`${row} font-mono text-[11px] text-dim`}>
-          <span>Sample rate: {ctx ? `${ctx.sampleRate} Hz` : '—'}</span>
-          <span>Base latency: {ctx ? `${(ctx.baseLatency * 1000).toFixed(1)} ms` : '—'}</span>
-          <span>State: {ctx?.state ?? 'idle'}</span>
+          <span>Sample rate: {info.sampleRate ? `${info.sampleRate} Hz` : '—'}</span>
+          {isPlugin ? <span>Block: {info.blockSize ?? '—'}</span> : <span>Base latency: {info.latencyMs != null ? `${info.latencyMs.toFixed(1)} ms` : '—'}</span>}
+          <span>{isPlugin ? `v${info.version ?? ''}` : `State: ${info.state ?? 'idle'}`}</span>
         </div>
         <div className="pt-3 text-[11px] leading-relaxed text-dim">
           <div className="mb-1 text-[12px] text-ink">Shortcuts &amp; gestures</div>
           <div>
-            <kbd className="text-ink">Space</kbd> play/pause · <kbd className="text-ink">R</kbd> record · <kbd className="text-ink">B</kbd> bypass · <kbd className="text-ink">1–5</kbd> toggle modules
+            {!isPlugin && (
+              <>
+                <kbd className="text-ink">Space</kbd> play/pause · <kbd className="text-ink">R</kbd> record ·{' '}
+              </>
+            )}
+            <kbd className="text-ink">B</kbd> bypass · <kbd className="text-ink">1–5</kbd> toggle modules
           </div>
           <div>Knobs: drag vertically (Shift = fine), wheel, arrow keys, double-click to reset.</div>
           <div>Choir: drag voice nodes; double-click the field to reset the layout.</div>

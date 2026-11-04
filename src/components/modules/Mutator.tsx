@@ -1,6 +1,6 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { usePlugin, DEFAULTS, type MutationMode } from '../../state/store';
-import { engine } from '../../audio/engine';
+import { engine } from '../../audio/host';
 import { readLevel } from '../../audio/levels';
 import { useCanvas } from '../../hooks/useCanvas';
 import { Knob } from '../ui/Knob';
@@ -51,7 +51,7 @@ function RingModDial() {
   const ref = useCanvas((ctx, w, h, time) => {
     const cx = w / 2;
     const cy = h / 2;
-    const lvl = engine.started ? Math.min(1, readLevel(engine.morphAnalyser).rms * 5) : 0;
+    const lvl = Math.min(1, readLevel('morph').rms * 5);
     const cycles = Math.max(3, Math.round(engine.carrierHz / 40));
     ctx.strokeStyle = AMBER;
     ctx.shadowColor = AMBER;

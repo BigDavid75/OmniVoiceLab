@@ -1,11 +1,12 @@
 import { useRef } from 'react';
 import { useCanvas } from '../../hooks/useCanvas';
 import { meterPos, readLevel } from '../../audio/levels';
+import type { Tap } from '../../audio/types';
 
 interface Props {
   value: number;
   onChange: (v: number) => void;
-  analyser: () => AnalyserNode | undefined;
+  tap: Tap;
   from: string;
   to: string;
   label: string;
@@ -14,10 +15,10 @@ interface Props {
 }
 
 /** Horizontal fader that doubles as a live level meter (header Output / Input). */
-export function MeterSlider({ value, onChange, analyser, from, to, label, format, width = 80 }: Props) {
+export function MeterSlider({ value, onChange, tap, from, to, label, format, width = 80 }: Props) {
   const lvl = useRef(0);
   const ref = useCanvas((ctx, w, h) => {
-    const l = meterPos(readLevel(analyser()).rms);
+    const l = meterPos(readLevel(tap).rms);
     lvl.current = Math.max(l, lvl.current * 0.9);
     ctx.fillStyle = '#0B0D11';
     ctx.fillRect(0, 0, w, h);

@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { engine } from '../audio/engine';
+import { engine } from '../audio/host';
 import { usePlugin } from '../state/store';
 
 /** Play / record controls bound to the audio engine. */

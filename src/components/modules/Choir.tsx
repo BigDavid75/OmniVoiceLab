@@ -1,6 +1,5 @@
 import { useRef } from 'react';
 import { usePlugin, DEFAULTS, defaultVoices } from '../../state/store';
-import { engine } from '../../audio/engine';
 import { readLevel } from '../../audio/levels';
 import { useCanvas } from '../../hooks/useCanvas';
 import { Knob } from '../ui/Knob';
@@ -40,7 +39,7 @@ function VoiceField() {
 
   const ref = useCanvas((ctx, w, h, time) => {
     const c = cRef.current;
-    const L = engine.started ? Math.min(1, readLevel(engine.outputAnalyser).rms * 4) : 0;
+    const L = Math.min(1, readLevel('output').rms * 4);
     lvl.current += (L - lvl.current) * 0.2;
 
     // floor plane

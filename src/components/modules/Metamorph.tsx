@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { usePlugin, DEFAULTS } from '../../state/store';
-import { engine } from '../../audio/engine';
+import { engine } from '../../audio/host';
 import { readLevel, readSpectrum } from '../../audio/levels';
 import { VOCAL_MODELS, modelByName } from '../../state/presets';
 import { useCanvas } from '../../hooks/useCanvas';
@@ -25,8 +25,8 @@ function MorphOrb() {
     const model = modelByName(m.model);
     const E = energy.current;
     const active = m.on && m.transforming;
-    const spec = engine.started ? readSpectrum(engine.morphAnalyser) : null;
-    const lvl = engine.started ? readLevel(engine.morphAnalyser).rms : 0;
+    const spec = readSpectrum('morph');
+    const lvl = readLevel('morph').rms;
     E.lvl += (Math.min(1, lvl * 4) - E.lvl) * 0.2;
     if (spec) {
       for (let i = 0; i < E.bands.length; i++) {
@@ -164,7 +164,7 @@ function Timeline() {
     const L = engine.phraseLength;
     const p = engine.position;
     const bin = Math.min(BINS - 1, Math.floor((p / L) * BINS));
-    const lvl = engine.started ? readLevel(engine.morphAnalyser).peak : 0;
+    const lvl = readLevel('morph').peak;
     env.current[bin] = Math.max(env.current[bin] * 0.9, lvl);
     const bw = w / BINS;
     for (let i = 0; i < BINS; i++) {

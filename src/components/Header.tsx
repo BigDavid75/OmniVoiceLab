@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { usePlugin, dbIn, dbOut } from '../state/store';
 import { PRESET_NAMES } from '../state/presets';
-import { engine } from '../audio/engine';
 import { MeterSlider } from './ui/MeterSlider';
 import { Chevron, Gear, PulseLogo, Sliders } from './ui/Icons';
 import { useCpu } from '../hooks/useCpu';
@@ -93,8 +92,8 @@ export function Header() {
         <div className="flex items-center gap-2">
           <span className="text-[12px] text-dim">Output</span>
           <div className="flex flex-col gap-0.5">
-            <MeterSlider label="Output gain" value={output} onChange={(v) => set('output', v)} analyser={() => (engine.started ? engine.outL : undefined)} from="#3AA8FF" to="#3EE6D6" format={(v) => fmtDb(dbOut(v))} />
-            <MeterSlider label="Output gain (R)" value={output} onChange={(v) => set('output', v)} analyser={() => (engine.started ? engine.outR : undefined)} from="#7B5CFF" to="#C455F5" format={(v) => fmtDb(dbOut(v))} />
+            <MeterSlider label="Output gain" value={output} onChange={(v) => set('output', v)} tap="outL" from="#3AA8FF" to="#3EE6D6" format={(v) => fmtDb(dbOut(v))} />
+            <MeterSlider label="Output gain (R)" value={output} onChange={(v) => set('output', v)} tap="outR" from="#7B5CFF" to="#C455F5" format={(v) => fmtDb(dbOut(v))} />
           </div>
           <span className="w-[46px] font-mono text-[9px] text-dim">{fmtDb(dbOut(output))}</span>
         </div>
@@ -103,7 +102,7 @@ export function Header() {
       <div className="flex items-center gap-4">
         <div className="flex flex-col items-start gap-0.5">
           <span className="text-[11.5px] text-dim">Input Level</span>
-          <MeterSlider label="Input level" value={input} onChange={(v) => set('input', v)} analyser={() => (engine.started ? engine.inputAnalyser : undefined)} from="#3AA8FF" to="#3EE6D6" format={(v) => fmtDb(dbIn(v))} width={92} />
+          <MeterSlider label="Input level" value={input} onChange={(v) => set('input', v)} tap="input" from="#3AA8FF" to="#3EE6D6" format={(v) => fmtDb(dbIn(v))} width={92} />
         </div>
         <span className="rounded border border-[#2E3440] bg-black/30 px-2 py-1 font-mono text-[10px] text-ink" title="Estimated DSP load">
           CPU: {cpu}%

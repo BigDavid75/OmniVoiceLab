@@ -1,0 +1,389 @@
+{
+ "version": 1,
+ "params": [
+  {
+   "id": "bypass",
+   "path": [
+    "bypass"
+   ],
+   "name": "Bypass",
+   "type": "bool",
+   "default": false
+  },
+  {
+   "id": "input",
+   "path": [
+    "input"
+   ],
+   "name": "Input Level",
+   "type": "float",
+   "default": 0.667,
+   "unit": ""
+  },
+  {
+   "id": "output",
+   "path": [
+    "output"
+   ],
+   "name": "Output",
+   "type": "float",
+   "default": 0.8,
+   "unit": ""
+  },
+  {
+   "id": "prep_on",
+   "path": [
+    "prep",
+    "on"
+   ],
+   "name": "Vocal Prep On",
+   "type": "bool",
+   "default": true
+  },
+  {
+   "id": "prep_gate",
+   "path": [
+    "prep",
+    "gate"
+   ],
+   "name": "Noise Gate",
+   "type": "float",
+   "default": 0.35,
+   "unit": ""
+  },
+  {
+   "id": "prep_deEss",
+   "path": [
+    "prep",
+    "deEss"
+   ],
+   "name": "De-Ess",
+   "type": "float",
+   "default": 0.4,
+   "unit": ""
+  },
+  {
+   "id": "prep_air",
+   "path": [
+    "prep",
+    "air"
+   ],
+   "name": "Air",
+   "type": "float",
+   "default": 0.45,
+   "unit": ""
+  },
+  {
+   "id": "prep_lowCut",
+   "path": [
+    "prep",
+    "lowCut"
+   ],
+   "name": "Lo-Cut",
+   "type": "float",
+   "default": 0.3,
+   "unit": ""
+  },
+  {
+   "id": "prep_presence",
+   "path": [
+    "prep",
+    "presence"
+   ],
+   "name": "Presence",
+   "type": "float",
+   "default": 0.5,
+   "unit": ""
+  },
+  {
+   "id": "prep_warmth",
+   "path": [
+    "prep",
+    "warmth"
+   ],
+   "name": "Warmth",
+   "type": "float",
+   "default": 0.4,
+   "unit": ""
+  },
+  {
+   "id": "tune_on",
+   "path": [
+    "tune",
+    "on"
+   ],
+   "name": "Auto-Tune On",
+   "type": "bool",
+   "default": true
+  },
+  {
+   "id": "tune_speed",
+   "path": [
+    "tune",
+    "speed"
+   ],
+   "name": "Retune Speed",
+   "type": "float",
+   "default": 0.2,
+   "unit": ""
+  },
+  {
+   "id": "tune_flex",
+   "path": [
+    "tune",
+    "flex"
+   ],
+   "name": "Flex-Tune",
+   "type": "float",
+   "default": 0.25,
+   "unit": ""
+  },
+  {
+   "id": "tune_vibrato",
+   "path": [
+    "tune",
+    "vibrato"
+   ],
+   "name": "Natural Vibrato",
+   "type": "bool",
+   "default": true
+  },
+  {
+   "id": "tune_key",
+   "path": [
+    "tune",
+    "key"
+   ],
+   "name": "Key",
+   "type": "choice",
+   "choices": [
+    "C",
+    "C#",
+    "D",
+    "D#",
+    "E",
+    "F",
+    "F#",
+    "G",
+    "G#",
+    "A",
+    "A#",
+    "B"
+   ],
+   "default": "C"
+  },
+  {
+   "id": "tune_scale",
+   "path": [
+    "tune",
+    "scale"
+   ],
+   "name": "Scale",
+   "type": "choice",
+   "choices": [
+    "Chromatic",
+    "Major",
+    "Minor",
+    "Harm. Minor",
+    "Pentatonic",
+    "Blues",
+    "Dorian"
+   ],
+   "default": "Major"
+  },
+  {
+   "id": "tune_pitch",
+   "path": [
+    "tune",
+    "pitch"
+   ],
+   "name": "Pitch",
+   "type": "int",
+   "min": -12,
+   "max": 12,
+   "default": 0
+  },
+  {
+   "id": "morph_on",
+   "path": [
+    "morph",
+    "on"
+   ],
+   "name": "Metamorph On",
+   "type": "bool",
+   "default": true
+  },
+  {
+   "id": "morph_model",
+   "path": [
+    "morph",
+    "model"
+   ],
+   "name": "Vocal Model",
+   "type": "choice",
+   "choices": [
+    "Honeyed Soul",
+    "Silk Falsetto",
+    "Gravel Baritone",
+    "Neon Choirboy",
+    "Velvet Alto",
+    "Synth Siren"
+   ],
+   "default": "Honeyed Soul"
+  },
+  {
+   "id": "morph_amount",
+   "path": [
+    "morph",
+    "amount"
+   ],
+   "name": "Morph Amount",
+   "type": "float",
+   "default": 0.65,
+   "unit": ""
+  },
+  {
+   "id": "morph_rangeMatching",
+   "path": [
+    "morph",
+    "rangeMatching"
+   ],
+   "name": "Range Matching",
+   "type": "bool",
+   "default": true
+  },
+  {
+   "id": "morph_transforming",
+   "path": [
+    "morph",
+    "transforming"
+   ],
+   "name": "Transforming",
+   "type": "bool",
+   "default": true
+  },
+  {
+   "id": "mut_on",
+   "path": [
+    "mutator",
+    "on"
+   ],
+   "name": "Mutator On",
+   "type": "bool",
+   "default": true
+  },
+  {
+   "id": "mut_ring",
+   "path": [
+    "mutator",
+    "ring"
+   ],
+   "name": "Ring Mod",
+   "type": "float",
+   "default": 0.3,
+   "unit": ""
+  },
+  {
+   "id": "mut_mode",
+   "path": [
+    "mutator",
+    "mode"
+   ],
+   "name": "Mutation Mode",
+   "type": "choice",
+   "choices": [
+    "mutation",
+    "android",
+    "monster"
+   ],
+   "default": "android"
+  },
+  {
+   "id": "mut_shift",
+   "path": [
+    "mutator",
+    "shift"
+   ],
+   "name": "Shift",
+   "type": "float",
+   "default": 0.5,
+   "unit": ""
+  },
+  {
+   "id": "mut_amount",
+   "path": [
+    "mutator",
+    "amount"
+   ],
+   "name": "Mutator Amount",
+   "type": "float",
+   "default": 0.25,
+   "unit": ""
+  },
+  {
+   "id": "choir_on",
+   "path": [
+    "choir",
+    "on"
+   ],
+   "name": "Choir On",
+   "type": "bool",
+   "default": true
+  },
+  {
+   "id": "choir_spread",
+   "path": [
+    "choir",
+    "spread"
+   ],
+   "name": "Spread",
+   "type": "float",
+   "default": 0.6,
+   "unit": ""
+  },
+  {
+   "id": "choir_depth",
+   "path": [
+    "choir",
+    "depth"
+   ],
+   "name": "Depth",
+   "type": "float",
+   "default": 0.5,
+   "unit": ""
+  },
+  {
+   "id": "choir_detune",
+   "path": [
+    "choir",
+    "detune"
+   ],
+   "name": "Detune",
+   "type": "float",
+   "default": 0.35,
+   "unit": ""
+  },
+  {
+   "id": "choir_humanize",
+   "path": [
+    "choir",
+    "humanize"
+   ],
+   "name": "Humanize",
+   "type": "float",
+   "default": 0.4,
+   "unit": ""
+  },
+  {
+   "id": "choir_mix",
+   "path": [
+    "choir",
+    "mix"
+   ],
+   "name": "Choir Mix",
+   "type": "float",
+   "default": 0.35,
+   "unit": ""
+  }
+ ]
+}

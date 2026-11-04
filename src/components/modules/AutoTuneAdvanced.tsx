@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { usePlugin, DEFAULTS } from '../../state/store';
-import { engine } from '../../audio/engine';
+import { engine } from '../../audio/host';
 import { GRID_HIGH, GRID_LOW, NOTE_NAMES, SCALES, SCALE_NAMES, noteName } from '../../audio/pitch';
 import { useCanvas } from '../../hooks/useCanvas';
 import { Knob } from '../ui/Knob';

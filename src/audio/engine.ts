@@ -9,6 +9,8 @@ import { DemoVoice, PHRASE_LENGTH } from './demoVoice';
 import { detectPitch, hzToMidi, quantize } from './pitch';
 import { dbIn, dbOut, type InputSource, type PluginState } from '../state/store';
 import { modelByName } from '../state/presets';
+import { analyserSpectrum, analyserWave, waveLevel } from './analyser';
+import type { AudioHost, HostInfo, PitchPoint, Tap } from './types';
 
 const dbToGain = (db: number) => Math.pow(10, db / 20);
 const expMap = (v: number, lo: number, hi: number) => lo * Math.pow(hi / lo, v);
@@ -37,15 +39,10 @@ class Slot {
   }
 }
 
-export interface PitchPoint {
-  raw: number; // MIDI (0 = unvoiced)
-  out: number; // corrected MIDI (0 = unvoiced)
-  target: number;
-}
-
 const HISTORY = 360;
 
-class Engine {
+export class WebEngine implements AudioHost {
+  readonly isPlugin = false;
   ctx: AudioContext | null = null;
   private voice!: DemoVoice;
   private mic: MediaStreamAudioSourceNode | null = null;
@@ -117,6 +114,32 @@ class Engine {
   private source: InputSource = 'demo';
   private playing = false;
   private tickCost = 0;
+
+  private tap(t: Tap): AnalyserNode | undefined {
+    if (!this.ctx) return undefined;
+    switch (t) {
+      case 'input': return this.inputAnalyser;
+      case 'prepIn': return this.prepInAnalyser;
+      case 'prepOut': return this.prepOutAnalyser;
+      case 'morph': return this.morphAnalyser;
+      case 'output': return this.outputAnalyser;
+      case 'outL': return this.outL;
+      case 'outR': return this.outR;
+    }
+  }
+  level(t: Tap) {
+    return waveLevel(analyserWave(this.tap(t)));
+  }
+  wave(t: Tap) {
+    return analyserWave(this.tap(t));
+  }
+  spectrum(t: Tap) {
+    return analyserSpectrum(this.tap(t));
+  }
+  info(): HostInfo {
+    const c = this.ctx;
+    return { wrapper: 'Browser', sampleRate: c?.sampleRate, latencyMs: c ? c.baseLatency * 1000 : undefined, state: c?.state ?? 'idle' };
+  }
 
   get started() {
     return !!this.ctx;
@@ -526,4 +549,4 @@ function chain(...nodes: AudioNode[]) {
   for (let i = 0; i < nodes.length - 1; i++) nodes[i].connect(nodes[i + 1]);
 }
 
-export const engine = new Engine();
+export const webEngine = new WebEngine();

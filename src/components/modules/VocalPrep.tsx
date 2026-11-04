@@ -1,6 +1,6 @@
 import { useRef } from 'react';
 import { usePlugin, DEFAULTS } from '../../state/store';
-import { engine } from '../../audio/engine';
+import { engine } from '../../audio/host';
 import { readLevel } from '../../audio/levels';
 import { useCanvas } from '../../hooks/useCanvas';
 import { Knob } from '../ui/Knob';
@@ -25,8 +25,8 @@ function CleanupScope() {
       H.inp.copyWithin(0, 1);
       H.out.copyWithin(0, 1);
       H.gate.copyWithin(0, 1);
-      H.inp[N - 1] = readLevel(engine.started ? engine.prepInAnalyser : undefined).peak;
-      H.out[N - 1] = readLevel(engine.started ? engine.prepOutAnalyser : undefined).peak;
+      H.inp[N - 1] = readLevel('prepIn').peak;
+      H.out[N - 1] = readLevel('prepOut').peak;
       H.gate[N - 1] = engine.gateOpen;
     }
     const mid1 = h * 0.3;

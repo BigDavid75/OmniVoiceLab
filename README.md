@@ -1,6 +1,11 @@
 # Pulse Lab | OmniVoice Lab
 
-An interactive web prototype of **OmniVoice Lab**, a modular vocal-processing plugin UI (VST3/AU-style editor). It is built with React, TypeScript, Tailwind CSS, HTML5 Canvas and a real Web Audio API signal chain.
+**AU / VST3 / Standalone vocal plug-in** (macOS, Windows, Linux) with a native C++ DSP engine, plus a browser version of the same UI.
+
+* **Plug-in:** JUCE 8 audio processor with the React UI embedded in a native WebView. Downloads are on the [Releases](../../releases) page or in the latest **Build Plugins** Actions run. See [docs/INSTALL.md](docs/INSTALL.md).
+* **Web demo:** the same UI running on Web Audio, published to GitHub Pages.
+
+The rest of this document describes an interactive web prototype of **OmniVoice Lab**, a modular vocal-processing plugin UI (VST3/AU-style editor). It is built with React, TypeScript, Tailwind CSS, HTML5 Canvas and a real Web Audio API signal chain.
 
 ![OmniVoice Lab screenshot](docs/screenshot.png)
 
@@ -65,8 +70,44 @@ The store is the single source of truth. `App` subscribes the engine to it (`eng
 
 ### Prototype notes
 
-- With the demo source, Auto-Tune corrects the singer's pitch for real (you can hear the hard-tune steps at Retune Speed 0). With the microphone, pitch detection and the correction curve are shown, but there is no real-time pitch shifting yet. That would need an AudioWorklet (PSOLA or phase vocoder), which is the natural next step toward a native DSP port.
+- **Browser version:** with the demo source, Auto-Tune corrects the singer's pitch for real. With the microphone, it only displays the detected pitch and correction curve. The **native plug-in** corrects any live or recorded vocal (YIN detection plus a granular pitch shifter).
 - The CPU readout is an estimate based on the control-loop cost and the active modules.
+
+## Native plug-in
+
+```
+CMakeLists.txt            fetches JUCE 8.0.4, adds plugin/
+shared/params.json        single source of truth for parameter IDs/ranges/defaults (C++ and TS)
+plugin/
+  Source/PluginProcessor  bus layout (mono/stereo in -> stereo out), APVTS, state, processBlock chain
+  Source/PluginEditor     WebView host; serves the embedded UI; JS <-> C++ events; 30 Hz telemetry (meters, FFT, pitch)
+  Source/dsp/             VocalPrep, PitchEngine (YIN detector + granular shifter), Metamorph, Mutator, Choir, Biquad
+  Tests/DspTests.cpp      offline tests: tuning accuracy, scale quantise, transpose, stability, bypass, CPU, state
+```
+
+All 33 parameters are host-automatable and saved with the DAW project. The preset name, macro pad positions and the 32 choir voice positions are saved alongside them. The UI talks to the processor through `src/audio/pluginBridge.ts`; in the browser, the same components run on the Web Audio engine instead (`src/audio/host.ts` picks the backend).
+
+### Build locally
+
+Requirements: Node 20+, CMake ≥ 3.22, and a C++20 compiler (Xcode on macOS, Visual Studio 2022 on Windows, GCC/Clang on Linux).
+
+```bash
+npm ci && npm run build                      # UI -> dist/ (embedded into the binary)
+cmake -B build -DCMAKE_BUILD_TYPE=Release -DOMNI_BUILD_TESTS=ON
+cmake --build build --config Release
+```
+
+- Outputs are in `build/plugin/OmniVoiceLab_artefacts/Release/{AU,VST3,Standalone}`.
+- **Windows:** first run `nuget install Microsoft.Web.WebView2 -OutputDirectory packages` and add `-DJUCE_WEBVIEW2_PACKAGE_LOCATION=%CD%/packages` when you configure.
+- **Linux:** install `libwebkit2gtk-4.1-dev libgtk-3-dev libasound2-dev` and the X11/freetype dev packages (the full list is in `.github/workflows/plugin.yml`).
+
+### CI / releases
+
+`.github/workflows/plugin.yml` builds every OS on each push, runs the DSP tests, runs auval (macOS) and pluginval, and uploads the binaries as artifacts. Pushing a tag such as `v0.2.0` also attaches the zips to a GitHub Release.
+
+### Licensing note
+
+JUCE is dual-licensed (AGPLv3 or a commercial JUCE licence). Distributing closed-source binaries requires a JUCE commercial licence. The Steinberg VST3 SDK bundled with JUCE is MIT-licensed. The AU and Standalone builds are ad-hoc signed only. Public macOS distribution needs an Apple Developer ID for signing and notarisation.
 
 ## Deploy
 

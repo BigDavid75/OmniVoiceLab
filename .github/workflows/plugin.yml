@@ -1,0 +1,131 @@
+name: Build Plugins (AU / VST3 / Standalone)
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write # needed to attach binaries to GitHub Releases on tags
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: macOS (AU, VST3, Standalone - Universal)
+            os: macos-14
+            artifact: OmniVoiceLab-macOS
+          - name: Windows (VST3, Standalone - x64)
+            os: windows-2022
+            artifact: OmniVoiceLab-Windows
+          - name: Linux (VST3, Standalone - x64)
+            os: ubuntu-22.04
+            artifact: OmniVoiceLab-Linux
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Build web UI (embedded into the plugin binary)
+        run: |
+          npm ci
+          npm run build
+
+      - name: Install Linux dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build libasound2-dev libjack-jackd2-dev libcurl4-openssl-dev \
+            libfreetype-dev libfontconfig1-dev libx11-dev libxcomposite-dev libxcursor-dev libxext-dev \
+            libxinerama-dev libxrandr-dev libxrender-dev libwebkit2gtk-4.1-dev libgtk-3-dev xvfb
+
+      - name: Install WebView2 SDK (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: nuget install Microsoft.Web.WebView2 -Version 1.0.2903.40 -OutputDirectory "$env:GITHUB_WORKSPACE/packages"
+
+      - name: Configure
+        shell: bash
+        run: |
+          EXTRA=""
+          if [ "$RUNNER_OS" == "Windows" ]; then EXTRA="-DJUCE_WEBVIEW2_PACKAGE_LOCATION=$GITHUB_WORKSPACE/packages"; fi
+          if [ "$RUNNER_OS" == "Linux" ]; then EXTRA="-G Ninja"; fi
+          cmake -B build -DCMAKE_BUILD_TYPE=Release -DOMNI_BUILD_TESTS=ON $EXTRA
+
+      - name: Build
+        run: cmake --build build --config Release --parallel 4
+
+      - name: Run DSP tests
+        shell: bash
+        run: |
+          BIN=$(find build -type f \( -name OmniVoiceTests -o -name OmniVoiceTests.exe \) | head -1)
+          "$BIN"
+
+      - name: Package
+        shell: bash
+        run: |
+          ART=build/plugin/OmniVoiceLab_artefacts/Release
+          mkdir -p out
+          cp -R "$ART/VST3/OmniVoice Lab.vst3" out/
+          if [ "$RUNNER_OS" == "macOS" ]; then
+            cp -R "$ART/AU/OmniVoice Lab.component" out/
+            cp -R "$ART/Standalone/OmniVoice Lab.app" out/
+            # Ad-hoc sign so Apple Silicon hosts will load the bundles (not notarised).
+            for b in out/*.vst3 out/*.component out/*.app; do codesign --force --deep --sign - "$b"; done
+          elif [ "$RUNNER_OS" == "Windows" ]; then
+            cp "$ART/Standalone/OmniVoice Lab.exe" out/
+          else
+            cp "$ART/Standalone/OmniVoice Lab" out/
+          fi
+          cp docs/INSTALL.md out/
+
+      - name: Validate Audio Unit (auval)
+        if: runner.os == 'macOS'
+        continue-on-error: true
+        run: |
+          mkdir -p ~/Library/Audio/Plug-Ins/Components
+          cp -R "out/OmniVoice Lab.component" ~/Library/Audio/Plug-Ins/Components/
+          killall -9 AudioComponentRegistrar || true
+          auval -v aufx Omvl Plab
+
+      - name: Validate VST3 (pluginval)
+        continue-on-error: true
+        shell: bash
+        run: |
+          case "$RUNNER_OS" in
+            macOS) Z=pluginval_macOS.zip; EXE="pluginval.app/Contents/MacOS/pluginval" ;;
+            Windows) Z=pluginval_Windows.zip; EXE="./pluginval.exe" ;;
+            *) Z=pluginval_Linux.zip; EXE="./pluginval" ;;
+          esac
+          curl -sSL -o pv.zip "https://github.com/Tracktion/pluginval/releases/download/v1.0.3/$Z"
+          unzip -q pv.zip
+          RUN=""; if [ "$RUNNER_OS" == "Linux" ]; then RUN="xvfb-run -a"; fi
+          $RUN $EXE --strictness-level 5 --skip-gui-tests --validate-in-process --validate "out/OmniVoice Lab.vst3"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: out
+
+      - name: Zip for release
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: |
+          cd out
+          if [ "$RUNNER_OS" == "Windows" ]; then 7z a "../${{ matrix.artifact }}.zip" . > /dev/null; else zip -qry "../${{ matrix.artifact }}.zip" .; fi
+
+      - name: Attach to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: ${{ matrix.artifact }}.zip

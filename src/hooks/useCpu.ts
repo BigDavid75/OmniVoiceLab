@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { engine } from '../audio/engine';
+import { engine } from '../audio/host';
 
 /** Smoothed CPU/DSP load estimate for display. */
 export function useCpu() {
