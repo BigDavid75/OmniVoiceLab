@@ -8,6 +8,7 @@
 namespace
 {
 constexpr int kBaseW = 1400, kBaseH = 800;
+constexpr int kDockH = 46; // native Metamorph drag dock under the WebView
 
 const char* mimeFor (const juce::String& file)
 {
@@ -32,10 +33,11 @@ OmniVoiceEditor::OmniVoiceEditor (OmniVoiceProcessor& p)
     : AudioProcessorEditor (p), proc (p), browser (makeOptions())
 {
     addAndMakeVisible (browser);
+    proc.addChangeListener (this);
     constrainer.setSizeLimits (kBaseW / 2, kBaseH / 2, kBaseW * 2, kBaseH * 2);
     setConstrainer (&constrainer);
     setResizable (true, true);
-    setSize ((int) (kBaseW * 0.85), (int) (kBaseH * 0.85));
+    setSize ((int) (kBaseW * 0.85), (int) (kBaseH * 0.85) + kDockH);
     browser.goToURL (juce::WebBrowserComponent::getResourceProviderRoot());
     startTimerHz (30);
 }
@@ -43,11 +45,12 @@ OmniVoiceEditor::OmniVoiceEditor (OmniVoiceProcessor& p)
 OmniVoiceEditor::~OmniVoiceEditor()
 {
     stopTimer();
+    proc.removeChangeListener (this);
     for (auto& [id, _] : gestureUntil)
         if (auto* prm = proc.apvts.getParameter (id)) prm->endChangeGesture();
 }
 
-void OmniVoiceEditor::resized() { browser.setBounds (getLocalBounds()); }
+void OmniVoiceEditor::resized() { browser.setBounds (getLocalBounds().withTrimmedBottom (kDockH)); }
 
 juce::WebBrowserComponent::Options OmniVoiceEditor::makeOptions()
 {
@@ -61,6 +64,7 @@ juce::WebBrowserComponent::Options OmniVoiceEditor::makeOptions()
                     .withEventListener ("ready", [this] (const juce::var&) { handleReady(); })
                     .withEventListener ("setParam", [this] (const juce::var& e) { handleSetParam (e); })
                     .withEventListener ("uiState", [this] (const juce::var& e) { proc.setUiState (e["json"].toString()); })
+                    .withEventListener ("morph", [this] (const juce::var& e) { handleMorphCommand (e["cmd"].toString()); })
                     .withEventListener ("openAudioSettings", [] (const juce::var&) {
                        #if JucePlugin_Build_Standalone
                         if (auto* holder = juce::StandalonePluginHolder::getInstance())
@@ -225,6 +229,7 @@ juce::var OmniVoiceEditor::buildTelemetry()
     o->setProperty ("carrierHz", t.carrierHz.load());
     o->setProperty ("pos", t.positionSec.load());
     o->setProperty ("cpu", proc.loadMeasurer.getLoadAsPercentage());
+    o->setProperty ("morph", morphTelemetry());
     return juce::var (o);
 }
 
@@ -250,4 +255,177 @@ void OmniVoiceEditor::timerCallback()
         browser.emitEventIfBrowserIsVisible ("params", changed);
 
     browser.emitEventIfBrowserIsVisible ("telemetry", buildTelemetry());
+}
+
+//==============================================================================
+// Metamorph: commands from the web UI + native drag dock
+//==============================================================================
+void OmniVoiceEditor::handleMorphCommand (const juce::String& cmd)
+{
+    using S = OmniVoiceProcessor::MorphState;
+    const auto st = proc.getMorphStatus();
+    if (cmd == "capture") proc.startCapture();
+    else if (cmd == "stop") proc.stopCaptureAndProcess();
+    else if (cmd == "toggle") st.state == S::Capturing ? proc.stopCaptureAndProcess() : proc.startCapture();
+    else if (cmd == "cancel") proc.cancelInference();
+    else if (cmd == "clear") proc.clearMorphResult();
+    else if (cmd == "audition") proc.setAuditioning (! st.auditioning);
+    else if (cmd == "revealModels") { st.modelDirectory.createDirectory(); st.modelDirectory.revealToUser(); }
+    else if (cmd == "revealFile" && st.file.existsAsFile()) st.file.revealToUser();
+    repaint (dockBounds());
+}
+
+juce::var OmniVoiceEditor::morphTelemetry()
+{
+    static const char* names[] = { "idle", "capturing", "processing", "ready", "error" };
+    const auto st = proc.getMorphStatus();
+    auto* o = new juce::DynamicObject();
+    o->setProperty ("state", names[(int) st.state]);
+    o->setProperty ("captured", st.capturedSeconds);
+    o->setProperty ("max", st.maxSeconds);
+    o->setProperty ("progress", st.progress);
+    o->setProperty ("stage", st.stage);
+    o->setProperty ("engine", st.engine);
+    o->setProperty ("error", st.error);
+    o->setProperty ("file", st.file.getFileName());
+    o->setProperty ("modelDir", st.modelDirectory.getFullPathName());
+    o->setProperty ("auditioning", st.auditioning);
+    return juce::var (o);
+}
+
+juce::Rectangle<int> OmniVoiceEditor::dockBounds() const { return getLocalBounds().removeFromBottom (kDockH); }
+juce::Rectangle<int> OmniVoiceEditor::recordButtonBounds() const { return dockBounds().reduced (8, 7).removeFromLeft (150); }
+juce::Rectangle<int> OmniVoiceEditor::secondaryButtonBounds() const { return dockBounds().reduced (8, 7).removeFromRight (110); }
+juce::Rectangle<int> OmniVoiceEditor::dragHandleBounds() const
+{
+    auto r = dockBounds().reduced (8, 7);
+    r.removeFromLeft (158);
+    r.removeFromRight (118);
+    return r;
+}
+
+void OmniVoiceEditor::paint (juce::Graphics& g)
+{
+    using S = OmniVoiceProcessor::MorphState;
+    g.fillAll (juce::Colour (0xff12151b));
+
+    const auto dock = dockBounds();
+    g.setGradientFill (juce::ColourGradient (juce::Colour (0xff1c2029), 0, (float) dock.getY(), juce::Colour (0xff14171d), 0, (float) dock.getBottom(), false));
+    g.fillRect (dock);
+    g.setColour (juce::Colour (0xff2a2f39));
+    g.drawLine ((float) dock.getX(), (float) dock.getY() + 0.5f, (float) dock.getRight(), (float) dock.getY() + 0.5f);
+
+    const auto st = proc.getMorphStatus();
+    const juce::Colour purple (0xffc455f5), cyan (0xff3ee6d6), red (0xffff3b47), ink (0xffc9d1dc), dim (0xff7d8796);
+    auto fontOf = [] (float h, bool bold) { return juce::Font (juce::FontOptions (h, bold ? juce::Font::bold : juce::Font::plain)); };
+
+    // --- Record / Stop button ---
+    const auto rec = recordButtonBounds().toFloat();
+    const bool capturing = st.state == S::Capturing;
+    const bool busy = st.state == S::Processing;
+    g.setColour (juce::Colour (capturing ? 0xff3a1820 : 0xff222731));
+    g.fillRoundedRectangle (rec, 6.0f);
+    g.setColour (capturing ? red : juce::Colour (0xff3a4150));
+    g.drawRoundedRectangle (rec.reduced (0.5f), 6.0f, 1.0f);
+    auto dot = rec.withWidth (rec.getHeight()).reduced (rec.getHeight() * 0.3f);
+    g.setColour (busy ? dim : red);
+    if (capturing) g.fillRect (dot.reduced (1.5f)); else g.fillEllipse (dot);
+    g.setColour (busy ? dim : ink);
+    g.setFont (fontOf (13.0f, true));
+    const auto secs = juce::String ((int) st.capturedSeconds / 60).paddedLeft ('0', 2) + ":" + juce::String ((int) st.capturedSeconds % 60).paddedLeft ('0', 2);
+    g.drawText (capturing ? "Stop  " + secs : "Record", rec.withTrimmedLeft (rec.getHeight()), juce::Justification::centredLeft);
+
+    // --- centre: drag handle / progress / status ---
+    const auto mid = dragHandleBounds().toFloat();
+    g.setColour (juce::Colour (0xff0e1116));
+    g.fillRoundedRectangle (mid, 6.0f);
+    juce::String text;
+    juce::Colour accent = dim;
+    if (st.state == S::Capturing)
+    {
+        const float frac = (float) (st.capturedSeconds / juce::jmax (1.0, st.maxSeconds));
+        g.setColour (red.withAlpha (0.25f));
+        g.fillRoundedRectangle (mid.withWidth (mid.getWidth() * frac), 6.0f);
+        text = "METAMORPH  Capturing the vocal - play your take, then press Stop (max " + juce::String ((int) st.maxSeconds) + " s)";
+        accent = red;
+    }
+    else if (st.state == S::Processing)
+    {
+        g.setGradientFill (juce::ColourGradient (cyan.withAlpha (0.55f), mid.getX(), 0, purple.withAlpha (0.55f), mid.getRight(), 0, false));
+        g.fillRoundedRectangle (mid.withWidth (juce::jmax (12.0f, mid.getWidth() * st.progress)), 6.0f);
+        text = "Processing...  " + juce::String (juce::roundToInt (st.progress * 100.0f)) + "%   " + st.stage;
+        accent = ink;
+    }
+    else if (st.state == S::Ready)
+    {
+        g.setColour (hoverDrag ? purple.withAlpha (0.35f) : purple.withAlpha (0.18f));
+        g.fillRoundedRectangle (mid, 6.0f);
+        // grip dots
+        g.setColour (purple);
+        for (int i = 0; i < 3; ++i)
+            for (int j = 0; j < 2; ++j)
+                g.fillEllipse (mid.getX() + 12.0f + (float) j * 6.0f, mid.getCentreY() - 7.0f + (float) i * 6.0f, 3.0f, 3.0f);
+        text = "Drag Me  ->  " + st.file.getFileName();
+        accent = juce::Colours::white;
+        setMouseCursor (juce::MouseCursor::DraggingHandCursor);
+    }
+    else if (st.state == S::Error)
+    {
+        text = "Metamorph error: " + st.error;
+        accent = juce::Colour (0xffff8a98);
+    }
+    else
+        text = "METAMORPH  Press Record, play the vocal in your DAW, then Stop to transform it";
+    if (st.state != S::Ready) setMouseCursor (juce::MouseCursor::NormalCursor);
+    g.setColour (purple.withAlpha (0.6f));
+    g.drawRoundedRectangle (mid.reduced (0.5f), 6.0f, 1.0f);
+    g.setColour (accent);
+    g.setFont (fontOf (12.5f, st.state == S::Ready));
+    g.drawFittedText (text, mid.toNearestInt().reduced (st.state == S::Ready ? 30 : 12, 0), juce::Justification::centredLeft, 1);
+
+    // --- secondary button: Cancel / Clear ---
+    const auto sec = secondaryButtonBounds().toFloat();
+    const bool hasSecondary = st.state == S::Processing || st.state == S::Capturing || st.state == S::Ready || st.state == S::Error;
+    g.setColour (juce::Colour (0xff222731).withAlpha (hasSecondary ? 1.0f : 0.4f));
+    g.fillRoundedRectangle (sec, 6.0f);
+    g.setColour (juce::Colour (0xff3a4150));
+    g.drawRoundedRectangle (sec.reduced (0.5f), 6.0f, 1.0f);
+    g.setColour (hasSecondary ? ink : dim.withAlpha (0.5f));
+    g.setFont (fontOf (12.5f, false));
+    g.drawText (st.state == S::Ready || st.state == S::Error ? "Clear" : "Cancel", sec, juce::Justification::centred);
+}
+
+void OmniVoiceEditor::mouseDown (const juce::MouseEvent& e)
+{
+    using S = OmniVoiceProcessor::MorphState;
+    dragStarted = false;
+    const auto st = proc.getMorphStatus().state;
+    if (recordButtonBounds().contains (e.getPosition()) && st != S::Processing)
+        handleMorphCommand ("toggle");
+    else if (secondaryButtonBounds().contains (e.getPosition()))
+        handleMorphCommand (st == S::Ready || st == S::Error ? "clear" : "cancel");
+}
+
+void OmniVoiceEditor::mouseDrag (const juce::MouseEvent& e)
+{
+    if (dragStarted || ! dragHandleBounds().contains (e.getMouseDownPosition()) || e.getDistanceFromDragStart() < 4) return;
+    const auto st = proc.getMorphStatus();
+    if (st.state != OmniVoiceProcessor::MorphState::Ready || ! st.file.existsAsFile()) return;
+
+    dragStarted = true;
+    // Hands the rendered WAV to the OS drag-and-drop system: drop it on a DAW track to import the take.
+    performExternalDragDropOfFiles ({ st.file.getFullPathName() }, false, this, [this] { dragStarted = false; });
+}
+
+void OmniVoiceEditor::mouseUp (const juce::MouseEvent&) { dragStarted = false; }
+
+void OmniVoiceEditor::mouseMove (const juce::MouseEvent& e)
+{
+    const bool h = dragHandleBounds().contains (e.getPosition());
+    if (h != hoverDrag) { hoverDrag = h; repaint (dockBounds()); }
+}
+
+void OmniVoiceEditor::mouseExit (const juce::MouseEvent&)
+{
+    if (hoverDrag) { hoverDrag = false; repaint (dockBounds()); }
 }

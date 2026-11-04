@@ -33,9 +33,64 @@ juce_add_plugin(OmniVoiceLab
 target_sources(OmniVoiceLab PRIVATE
     Source/PluginProcessor.cpp
     Source/PluginEditor.cpp
-    Source/Params.cpp)
+    Source/Params.cpp
+    Source/ai_engine/OnnxRuntimeLoader.cpp
+    Source/ai_engine/VoiceConversionEngine.cpp)
 
 target_include_directories(OmniVoiceLab PRIVATE Source)
+
+# ---- ONNX Runtime (Metamorph AI engine) ----
+# The prebuilt ORT release for this platform is downloaded at configure time. The plug-in compiles against
+# its headers and loads the shared library at runtime (see ai_engine/OnnxRuntimeLoader.h); the library is
+# copied into every plug-in bundle after the build. Override with -DOMNI_ORT_ROOT=/path/to/onnxruntime.
+set(OMNI_ORT_VERSION 1.20.1)
+if(NOT OMNI_ORT_ROOT)
+    if(APPLE)
+        set(_ort_pkg "onnxruntime-osx-universal2-${OMNI_ORT_VERSION}.tgz")
+    elseif(WIN32)
+        set(_ort_pkg "onnxruntime-win-x64-${OMNI_ORT_VERSION}.zip")
+    elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "aarch64|arm64")
+        set(_ort_pkg "onnxruntime-linux-aarch64-${OMNI_ORT_VERSION}.tgz")
+    else()
+        set(_ort_pkg "onnxruntime-linux-x64-${OMNI_ORT_VERSION}.tgz")
+    endif()
+    FetchContent_Declare(onnxruntime_pkg
+        URL "https://github.com/microsoft/onnxruntime/releases/download/v${OMNI_ORT_VERSION}/${_ort_pkg}"
+        DOWNLOAD_EXTRACT_TIMESTAMP TRUE)
+    FetchContent_MakeAvailable(onnxruntime_pkg)
+    set(OMNI_ORT_ROOT "${onnxruntime_pkg_SOURCE_DIR}")
+endif()
+
+add_library(onnxruntime_headers INTERFACE)
+target_include_directories(onnxruntime_headers SYSTEM INTERFACE "${OMNI_ORT_ROOT}/include")
+
+if(APPLE)
+    file(GLOB OMNI_ORT_RUNTIME "${OMNI_ORT_ROOT}/lib/libonnxruntime.${OMNI_ORT_VERSION}.dylib")
+    set(_ort_dest_name "libonnxruntime.dylib")
+elseif(WIN32)
+    set(OMNI_ORT_RUNTIME "${OMNI_ORT_ROOT}/lib/onnxruntime.dll")
+    set(_ort_dest_name "onnxruntime.dll")
+else()
+    file(GLOB OMNI_ORT_RUNTIME "${OMNI_ORT_ROOT}/lib/libonnxruntime.so.${OMNI_ORT_VERSION}")
+    set(_ort_dest_name "libonnxruntime.so.1")
+endif()
+
+# Copy the runtime next to each built format's binary (macOS: <bundle>/Contents/Frameworks).
+function(omni_bundle_ort format_target)
+    if(NOT TARGET ${format_target})
+        return()
+    endif()
+    get_target_property(_is_bundle ${format_target} BUNDLE)
+    if(APPLE AND _is_bundle)
+        set(_dir "$<TARGET_BUNDLE_CONTENT_DIR:${format_target}>/Frameworks")
+    else()
+        set(_dir "$<TARGET_FILE_DIR:${format_target}>")
+    endif()
+    add_custom_command(TARGET ${format_target} POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E make_directory "${_dir}"
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different "${OMNI_ORT_RUNTIME}" "${_dir}/${_ort_dest_name}"
+        VERBATIM)
+endfunction()
 
 # Built web UI (index.html + hashed assets) embedded into the binary.
 file(GLOB_RECURSE UI_FILES CONFIGURE_DEPENDS "${UI_DIST}/*")
@@ -53,6 +108,7 @@ target_link_libraries(OmniVoiceLab
     PRIVATE
         OmniVoiceUI
         OmniVoiceShared
+        onnxruntime_headers
         juce::juce_audio_utils
         juce::juce_dsp
         juce::juce_gui_extra
@@ -61,17 +117,23 @@ target_link_libraries(OmniVoiceLab
         juce::juce_recommended_lto_flags
         juce::juce_recommended_warning_flags)
 
+foreach(_fmt VST3 AU Standalone)
+    omni_bundle_ort(OmniVoiceLab_${_fmt})
+endforeach()
+
 # ---- offline DSP tests (cmake -DOMNI_BUILD_TESTS=ON) ----
 option(OMNI_BUILD_TESTS "Build the OmniVoiceTests executable" OFF)
 if(OMNI_BUILD_TESTS)
     juce_add_console_app(OmniVoiceTests PRODUCT_NAME "OmniVoiceTests")
     # Compiles the processor/DSP directly (no editor, no WebView) so tests run headless.
-    target_sources(OmniVoiceTests PRIVATE Tests/DspTests.cpp Source/PluginProcessor.cpp Source/Params.cpp)
+    target_sources(OmniVoiceTests PRIVATE Tests/DspTests.cpp Source/PluginProcessor.cpp Source/Params.cpp
+        Source/ai_engine/OnnxRuntimeLoader.cpp Source/ai_engine/VoiceConversionEngine.cpp)
     target_include_directories(OmniVoiceTests PRIVATE Source)
     target_compile_definitions(OmniVoiceTests PRIVATE
-        OMNI_HEADLESS=1 JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0
+        OMNI_HEADLESS=1 JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_MODAL_LOOPS_PERMITTED=1
         JucePlugin_Name="OmniVoiceTests" JucePlugin_VersionString="${PROJECT_VERSION}")
-    target_link_libraries(OmniVoiceTests PRIVATE OmniVoiceShared juce::juce_audio_processors juce::juce_dsp juce::juce_recommended_config_flags)
+    target_link_libraries(OmniVoiceTests PRIVATE OmniVoiceShared onnxruntime_headers juce::juce_audio_processors juce::juce_audio_formats juce::juce_dsp juce::juce_recommended_config_flags)
+    omni_bundle_ort(OmniVoiceTests)
     enable_testing()
     add_test(NAME dsp COMMAND OmniVoiceTests)
 endif()

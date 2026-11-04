@@ -18,6 +18,22 @@ export interface HostInfo {
   version?: string;
 }
 
+/** Metamorph offline AI job, reported by the native plug-in. */
+export interface MorphJob {
+  state: 'idle' | 'capturing' | 'processing' | 'ready' | 'error';
+  captured: number; // seconds captured so far
+  max: number; // capture limit (s)
+  progress: number; // 0..1 while processing
+  stage: string;
+  engine: string; // "AI - ONNX Runtime ..." or "DSP fallback - <reason>"
+  error: string;
+  file: string; // rendered WAV file name
+  modelDir: string;
+  auditioning: boolean;
+}
+
+export type MorphCommand = 'capture' | 'stop' | 'toggle' | 'cancel' | 'clear' | 'audition' | 'revealModels' | 'revealFile';
+
 /** Everything the UI needs from an audio backend. */
 export interface AudioHost {
   readonly isPlugin: boolean;
@@ -44,4 +60,8 @@ export interface AudioHost {
   wave(tap: Tap): Float32Array | null;
   spectrum(tap: Tap): Uint8Array | null;
   info(): HostInfo;
+
+  /** Plug-in only: Metamorph capture/inference job and its commands. */
+  morphJob?: MorphJob | null;
+  morphCommand?(cmd: MorphCommand): void;
 }

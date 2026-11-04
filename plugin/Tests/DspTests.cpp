@@ -1,5 +1,7 @@
 // Offline checks for the native DSP: run with `ctest` or the OmniVoiceTests executable.
 #include "PluginProcessor.h"
+#include "ai_engine/F0Extractor.h"
+#include "ai_engine/OnnxRuntimeLoader.h"
 #include <cstdio>
 
 namespace
@@ -158,6 +160,110 @@ int main()
                         && (int) b.apvts.getRawParameterValue ("morph_model")->load() == 3
                         && b.getUiState().contains ("TEST") && std::abs (b.voices.x[0].load() - 0.5f) < 1e-6f;
         check (ok, "State save/restore round-trip (params + UI state)", ok ? 1 : 0);
+    }
+
+
+    // ================= Metamorph (offline AI pipeline) =================
+    {
+        // crossover reconstruction + sibilance detection
+        std::vector<float> x ((size_t) sr);
+        juce::Random rng (1);
+        for (size_t i = 0; i < x.size(); ++i)
+        {
+            const double t = (double) i / sr;
+            const bool sibilant = t > 0.5 && t < 0.6; // 100 ms "sss" burst
+            x[i] = sibilant ? (rng.nextFloat() * 2 - 1) * 0.3f : (float) (0.3 * std::sin (2 * juce::MathConstants<double>::pi * 220 * t));
+        }
+        auto bands = omni::ai::SibilanceSplitter::analyse (x, sr);
+        double err = 0;
+        for (size_t i = 0; i < x.size(); ++i) err = std::max (err, (double) std::abs (bands.low[i] + bands.high[i] - x[i]));
+        check (err < 2e-3, "Sibilance split: low + high reconstructs input (max err)", err);
+        const float inBurst = bands.mask[(size_t) (0.55 * sr)], inVowel = bands.mask[(size_t) (0.3 * sr)];
+        check (inBurst > 0.9f && inVowel < 0.05f, "Sibilance mask: 1 in the noise burst, 0 on the vowel", inBurst - inVowel);
+        std::vector<float> ai (x.size(), 0.0f); // "AI" output with no high band at all
+        omni::ai::SibilanceSplitter::remix (ai, sr, bands, 1.0f);
+        double hfBack = 0, hfOrig = 0;
+        for (size_t i = (size_t) (0.52 * sr); i < (size_t) (0.58 * sr); ++i) { hfBack += ai[i] * ai[i]; hfOrig += bands.high[i] * bands.high[i]; }
+        check (hfBack > 0.8 * hfOrig, "Sibilance remix restores the original burst (energy ratio)", hfBack / hfOrig);
+    }
+    {
+        // F0 extractor accuracy on a 16 kHz tone
+        std::vector<float> x16 (16000);
+        for (size_t i = 0; i < x16.size(); ++i) x16[i] = 0.3f * (float) std::sin (2 * juce::MathConstants<double>::pi * 196.0 * (double) i / 16000.0);
+        auto f0 = omni::ai::F0Extractor::extract (x16, 100);
+        check (std::abs (f0[50] - 196.0f) < 2.0f, "F0 extractor: 196 Hz tone (Hz)", f0[50]);
+    }
+    {
+        // DSP fallback engine: Range Matching moves A3 down an octave for "Gravel Baritone" (centre MIDI 50)
+        omni::ai::VoiceConversionEngine eng;
+        omni::ai::VoiceConversionEngine::Settings s;
+        s.voiceIndex = 2; s.voiceName = "Gravel Baritone"; s.amount = 1.0f; s.rangeMatching = true; s.sibilance = 0.8f;
+        std::vector<float> in ((size_t) (2 * sr)), out;
+        for (size_t i = 0; i < in.size(); ++i)
+        {
+            const double ph = 220.0 * (double) i / sr;
+            float v = 0;
+            for (int h = 1; h <= 6; ++h) v += (float) (std::sin (2 * juce::MathConstants<double>::pi * ph * h) / h);
+            in[i] = 0.25f * v;
+        }
+        const bool hadModels = (eng.refreshModels(), eng.usesNeuralModel());
+        if (! hadModels)
+        {
+            auto r = eng.convert (in, sr, s, out, [] (float, const juce::String&) {}, [] { return false; });
+            check (r.wasOk() && out.size() == in.size(), "DSP fallback render: ok, same length", (double) out.size());
+            const double f = estimatePitch (out, sr);
+            check (std::abs (1200 * std::log2 (f / 110.0)) < 25, "DSP fallback Range Matching A3 -> A2 (Hz)", f);
+        }
+    }
+    {
+        // ONNX path, when OMNIVOICE_MODEL_DIR points at exported graphs and the runtime is next to this binary
+        auto& ort = omni::ai::OnnxRuntime::get();
+        omni::ai::VoiceConversionEngine eng;
+        eng.refreshModels();
+        if (ort.isAvailable() && eng.usesNeuralModel())
+        {
+            omni::ai::VoiceConversionEngine::Settings s;
+            s.voiceIndex = 0; s.voiceName = "Honeyed Soul"; s.amount = 1.0f;
+            std::vector<float> in ((size_t) (14.5 * sr)), out; // > one 12 s chunk: exercises the crossfade
+            for (size_t i = 0; i < in.size(); ++i) in[i] = 0.2f * (float) std::sin (2 * juce::MathConstants<double>::pi * 220.0 * (double) i / sr);
+            const auto t0 = juce::Time::getMillisecondCounterHiRes();
+            auto r = eng.convert (in, sr, s, out, [] (float, const juce::String&) {}, [] { return false; });
+            const double ms = juce::Time::getMillisecondCounterHiRes() - t0;
+            bool finite = true;
+            for (auto v : out) finite = finite && std::isfinite (v);
+            std::printf ("       engine: %s\n", eng.describeEngine().toRawUTF8());
+            check (r.wasOk() && finite && out.size() == in.size(), r.wasOk() ? "ONNX encoder+decoder render (ms for 14.5 s)" : r.getErrorMessage().toRawUTF8(), ms);
+        }
+        else
+            std::printf ("[SKIP] ONNX render test (%s)\n", (ort.isAvailable() ? eng.describeEngine() : ort.getError()).toRawUTF8());
+    }
+    {
+        // full processor workflow: capture -> stop -> background inference -> WAV in the temp folder
+        OmniVoiceProcessor p;
+        p.setPlayConfigDetails (2, 2, sr, 512);
+        p.prepareToPlay (sr, 512);
+        for (auto id : { "prep_on", "tune_on", "mut_on", "choir_on" }) set (p, id, 0.0f);
+        p.startCapture();
+        render (p, 220.0, 3.0, sr, 512);
+        p.stopCaptureAndProcess();
+        auto st = p.getMorphStatus();
+        const bool wasProcessing = st.state == OmniVoiceProcessor::MorphState::Processing;
+        for (int i = 0; i < 1200 && p.getMorphStatus().state == OmniVoiceProcessor::MorphState::Processing; ++i)
+            juce::MessageManager::getInstance()->runDispatchLoopUntil (50);
+        st = p.getMorphStatus();
+        std::printf ("       engine: %s | %s\n", st.engine.toRawUTF8(), st.error.toRawUTF8());
+        check (wasProcessing && st.state == OmniVoiceProcessor::MorphState::Ready, "Capture -> Processing -> Ready", (double) (int) st.state);
+        juce::AudioFormatManager fm;
+        fm.registerBasicFormats();
+        std::unique_ptr<juce::AudioFormatReader> reader (fm.createReaderFor (st.file));
+        const double secs = reader ? (double) reader->lengthInSamples / reader->sampleRate : 0.0;
+        check (reader != nullptr && std::abs (secs - 3.0) < 0.02 && reader->bitsPerSample == 24, "Rendered WAV in temp dir: 24-bit, 3.0 s (s)", secs);
+        p.setAuditioning (true);
+        double peak = 0;
+        render (p, 220.0, 0.2, sr, 512, &peak);
+        check (peak > 0.01, "Audition plays the render through the plug-in (peak)", peak);
+        p.clearMorphResult();
+        check (! st.file.existsAsFile() && p.getMorphStatus().state == OmniVoiceProcessor::MorphState::Idle, "Clear deletes the temp WAV", 1);
     }
 
     std::printf ("\n%s (%d failure%s)\n", failures ? "FAILED" : "ALL PASSED", failures, failures == 1 ? "" : "s");

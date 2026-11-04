@@ -31,6 +31,8 @@ OmniVoiceProcessor::OmniVoiceProcessor()
     raw.morph_amount = apvts.getRawParameterValue ("morph_amount");
     raw.morph_rangeMatching = apvts.getRawParameterValue ("morph_rangeMatching");
     raw.morph_transforming = apvts.getRawParameterValue ("morph_transforming");
+    raw.morph_sibilance = apvts.getRawParameterValue ("morph_sibilance");
+    raw.morph_transpose = apvts.getRawParameterValue ("morph_transpose");
     raw.mut_on = apvts.getRawParameterValue ("mut_on");
     raw.mut_ring = apvts.getRawParameterValue ("mut_ring");
     raw.mut_mode = apvts.getRawParameterValue ("mut_mode");
@@ -42,6 +44,12 @@ OmniVoiceProcessor::OmniVoiceProcessor()
     raw.choir_detune = apvts.getRawParameterValue ("choir_detune");
     raw.choir_humanize = apvts.getRawParameterValue ("choir_humanize");
     raw.choir_mix = apvts.getRawParameterValue ("choir_mix");
+}
+
+OmniVoiceProcessor::~OmniVoiceProcessor()
+{
+    captureWatcher.stopTimer();
+    worker.reset(); // terminates ONNX Runtime and joins the inference thread
 }
 
 bool OmniVoiceProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
@@ -62,7 +70,13 @@ void OmniVoiceProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     dryCopy.setSize (2, n);
     prep.prepare (sr);
     pitch.prepare (sr);
-    morph.prepare (sr);
+    // Metamorph capture cache (mono, post Auto-Tune). Never reallocated while a take is being captured/processed.
+    const int cacheLen = (int) (sr * maxCaptureSeconds);
+    if (offlineCacheBuffer.getNumSamples() != cacheLen && morphState.load() != MorphState::Capturing && morphState.load() != MorphState::Processing)
+    {
+        offlineCacheBuffer.setSize (1, cacheLen, false, true, false);
+        cacheWritePos.store (0);
+    }
     mutator.prepare (sr);
     choir.prepare (sr);
     limiter.prepare ({ sr, (juce::uint32) n, 2 });
@@ -117,16 +131,36 @@ void OmniVoiceProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::M
     telemetry.gateOpen.store (prep.getGateOpen());
     telemetry.deEssReduction.store (prep.getDeEssReduction());
 
-    // ---- Auto-Tune (with Metamorph range matching) ----
-    const omni::Metamorph::Params mp { b (raw.morph_on), (int) v (raw.morph_model), v (raw.morph_amount),
-                                       b (raw.morph_rangeMatching), b (raw.morph_transforming) };
+    // ---- Auto-Tune ----
+    // (Metamorph's Range Matching now runs offline inside the AI render, so no live range shift is requested.)
     const omni::PitchEngine::Params pp { b (raw.tune_on), v (raw.tune_speed), v (raw.tune_flex), b (raw.tune_vibrato),
-                                         (int) v (raw.tune_key), (int) v (raw.tune_scale), (int) v (raw.tune_pitch),
-                                         omni::Metamorph::rangeShift (mp, pitch.getAverageMidi()) };
+                                         (int) v (raw.tune_key), (int) v (raw.tune_scale), (int) v (raw.tune_pitch), 0.0f };
     pitch.process (m, n, pp, pitchRing);
 
-    // ---- Metamorph ----
-    morph.process (m, n, mp);
+    // ---- Metamorph: capture the (tuned) vocal into the offline cache; optional audition of the render ----
+    if (isCapturing.load (std::memory_order_acquire))
+    {
+        const int pos = cacheWritePos.load (std::memory_order_relaxed);
+        const int count = juce::jmin (n, offlineCacheBuffer.getNumSamples() - pos);
+        if (count > 0)
+        {
+            offlineCacheBuffer.copyFrom (0, pos, m, count);
+            cacheWritePos.store (pos + count, std::memory_order_release);
+        }
+        // a full cache is noticed by captureWatcher on the message thread, which stops and processes the take
+    }
+    else if (auditioning.load (std::memory_order_acquire) && b (raw.morph_on))
+    {
+        int pos = auditionPos.load (std::memory_order_relaxed);
+        const int len = resultBuffer.getNumSamples();
+        const float* r = resultBuffer.getReadPointer (0);
+        for (int i = 0; i < n; ++i)
+        {
+            m[i] = len > 0 ? r[pos] : 0.0f;
+            if (++pos >= len) pos = 0; // loop the take
+        }
+        auditionPos.store (pos, std::memory_order_relaxed);
+    }
     telemetry.morph.push (m, n);
 
     // ---- Mutator ----
@@ -208,6 +242,7 @@ void OmniVoiceProcessor::getStateInformation (juce::MemoryBlock& destData)
 {
     auto state = apvts.copyState();
     state.setProperty ("ui", getUiState(), nullptr);
+    state.setProperty ("morphFile", getMorphOutputFile().getFullPathName(), nullptr);
     if (auto xml = state.createXml()) copyXmlToBinary (*xml, destData);
 }
 
@@ -220,6 +255,16 @@ void OmniVoiceProcessor::setStateInformation (const void* data, int sizeInBytes)
         {
             setUiState (tree.getProperty ("ui").toString());
             tree.removeProperty ("ui", nullptr);
+            // restore the last Metamorph render if its temp file still exists (so it can be dragged again)
+            const juce::File f (tree.getProperty ("morphFile").toString());
+            tree.removeProperty ("morphFile", nullptr);
+            if (f.existsAsFile() && morphState.load() == MorphState::Idle)
+            {
+                const juce::ScopedLock sl (morphLock);
+                morphFile = f;
+                morphStage = "Restored previous render";
+                morphState.store (MorphState::Ready);
+            }
             apvts.replaceState (tree);
         }
     }
@@ -232,3 +277,253 @@ juce::AudioProcessorEditor* OmniVoiceProcessor::createEditor() { return new Omni
 
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter() { return new OmniVoiceProcessor(); }
 #endif
+
+//==============================================================================
+// Metamorph offline AI workflow
+//==============================================================================
+class OmniVoiceProcessor::InferenceWorker : public juce::Thread
+{
+public:
+    InferenceWorker (OmniVoiceProcessor& p, std::vector<float> audio, double rate, omni::ai::VoiceConversionEngine::Settings s)
+        : juce::Thread ("OmniVoice Metamorph Inference"), owner (p), input (std::move (audio)), sampleRate (rate), settings (std::move (s)) {}
+
+    ~InferenceWorker() override
+    {
+        owner.aiEngine.terminate();
+        stopThread (10000);
+    }
+
+    void cancel()
+    {
+        signalThreadShouldExit();
+        owner.aiEngine.terminate();
+    }
+
+    void run() override
+    {
+        auto& engine = owner.aiEngine;
+        engine.refreshModels();
+        const auto engineName = engine.describeEngine();
+
+        std::vector<float> rendered;
+        auto result = engine.convert (
+            input, sampleRate, settings, rendered,
+            [this] (float p, const juce::String& stage) {
+                owner.inferenceProgress.store (p);
+                const juce::ScopedLock sl (owner.morphLock);
+                owner.morphStage = stage;
+            },
+            [this] { return threadShouldExit(); });
+
+        juce::File file;
+        if (result.wasOk() && ! threadShouldExit())
+        {
+            file = owner.createOutputFile();
+            result = writeWav (file, rendered);
+        }
+
+        // hand the result to the message thread; the weak reference protects against a deleted processor
+        juce::WeakReference<OmniVoiceProcessor> weak (&owner);
+        const bool cancelled = threadShouldExit();
+        juce::MessageManager::callAsync ([weak, result, file, engineName, cancelled, data = std::move (rendered)]() mutable {
+            if (auto* p = weak.get())
+                p->finishInference (cancelled ? juce::Result::fail ("Cancelled") : result, file, std::move (data), engineName);
+        });
+    }
+
+private:
+    juce::Result writeWav (const juce::File& file, const std::vector<float>& audio)
+    {
+        file.getParentDirectory().createDirectory();
+        file.deleteFile();
+        auto stream = file.createOutputStream();
+        if (stream == nullptr) return juce::Result::fail ("Cannot write " + file.getFullPathName());
+
+        juce::WavAudioFormat wav;
+        std::unique_ptr<juce::AudioFormatWriter> writer (wav.createWriterFor (stream.get(), sampleRate, 1, 24, {}, 0));
+        if (writer == nullptr) return juce::Result::fail ("WAV writer could not be created");
+        stream.release(); // the writer owns the stream now
+
+        const float* channels[] = { audio.data() };
+        if (! writer->writeFromFloatArrays (channels, 1, (int) audio.size())) return juce::Result::fail ("Writing the WAV failed (disk full?)");
+        return juce::Result::ok();
+    }
+
+    OmniVoiceProcessor& owner;
+    std::vector<float> input;
+    double sampleRate;
+    omni::ai::VoiceConversionEngine::Settings settings;
+};
+
+juce::File OmniVoiceProcessor::createOutputFile() const
+{
+    const auto modelIdx = juce::jlimit (0, omni::ai::kNumVocalModels - 1, (int) v (raw.morph_model));
+    const auto name = juce::String ("Metamorph - ") + omni::ai::kVocalModels[modelIdx].name + " - "
+                      + juce::Time::getCurrentTime().formatted ("%Y-%m-%d %H-%M-%S") + ".wav";
+    return juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("OmniVoiceLab").getChildFile (name);
+}
+
+void OmniVoiceProcessor::startCapture()
+{
+    JUCE_ASSERT_MESSAGE_THREAD
+    const auto s = morphState.load();
+    if (s == MorphState::Capturing || s == MorphState::Processing) return;
+    if (offlineCacheBuffer.getNumSamples() == 0) offlineCacheBuffer.setSize (1, (int) (juce::jmax (44100.0, sr) * maxCaptureSeconds));
+    auditioning.store (false);
+    cacheWritePos.store (0);
+    inferenceProgress.store (0.0f);
+    {
+        const juce::ScopedLock sl (morphLock);
+        morphError = {};
+        morphStage = "Capturing";
+    }
+    morphState.store (MorphState::Capturing);
+    isCapturing.store (true, std::memory_order_release);
+    captureWatcher.startTimerHz (10);
+    sendChangeMessage();
+}
+
+void OmniVoiceProcessor::stopCaptureAndProcess()
+{
+    JUCE_ASSERT_MESSAGE_THREAD
+    if (morphState.load() != MorphState::Capturing) return;
+    isCapturing.store (false, std::memory_order_release);
+    captureWatcher.stopTimer();
+    startAIInference();
+}
+
+void OmniVoiceProcessor::startAIInference()
+{
+    JUCE_ASSERT_MESSAGE_THREAD
+    const int len = cacheWritePos.load (std::memory_order_acquire);
+    if (len < (int) (sr * 0.1))
+    {
+        const juce::ScopedLock sl (morphLock);
+        morphError = "Capture too short - play at least a phrase while capturing";
+        morphState.store (MorphState::Error);
+        sendChangeMessage();
+        return;
+    }
+
+    // flatten the cache into a contiguous vector owned by the worker
+    std::vector<float> flat ((size_t) len);
+    std::copy_n (offlineCacheBuffer.getReadPointer (0), len, flat.begin());
+
+    omni::ai::VoiceConversionEngine::Settings s;
+    s.voiceIndex = (int) v (raw.morph_model);
+    s.voiceName = omni::ai::kVocalModels[juce::jlimit (0, omni::ai::kNumVocalModels - 1, s.voiceIndex)].name;
+    s.amount = b (raw.morph_transforming) ? v (raw.morph_amount) : 0.0f;
+    s.rangeMatching = b (raw.morph_rangeMatching);
+    s.transposeSemis = (int) v (raw.morph_transpose);
+    s.sibilance = v (raw.morph_sibilance);
+
+    worker.reset(); // joins any finished worker
+    morphState.store (MorphState::Processing);
+    inferenceProgress.store (0.0f);
+    worker = std::make_unique<InferenceWorker> (*this, std::move (flat), sr, s);
+    worker->startThread (juce::Thread::Priority::low);
+    sendChangeMessage();
+}
+
+void OmniVoiceProcessor::finishInference (juce::Result result, juce::File file, std::vector<float> rendered, juce::String engineDescription)
+{
+    JUCE_ASSERT_MESSAGE_THREAD
+    {
+        const juce::ScopedLock sl (morphLock);
+        morphEngine = engineDescription;
+        if (result.wasOk())
+        {
+            morphFile = file;
+            morphStage = "Ready - drag the take into your DAW";
+            morphError = {};
+        }
+        else
+        {
+            morphError = result.getErrorMessage();
+            morphStage = {};
+        }
+    }
+    if (result.wasOk())
+    {
+        // swap in the new take for audition (audio thread only reads it while `auditioning` is true)
+        auditioning.store (false);
+        resultBuffer.setSize (1, (int) rendered.size());
+        resultBuffer.copyFrom (0, 0, rendered.data(), (int) rendered.size());
+        auditionPos.store (0);
+        morphState.store (MorphState::Ready);
+    }
+    else
+        morphState.store (result.getErrorMessage() == "Cancelled" ? MorphState::Idle : MorphState::Error);
+    sendChangeMessage();
+}
+
+void OmniVoiceProcessor::cancelInference()
+{
+    JUCE_ASSERT_MESSAGE_THREAD
+    if (morphState.load() == MorphState::Capturing)
+    {
+        isCapturing.store (false);
+        captureWatcher.stopTimer();
+        morphState.store (MorphState::Idle);
+        sendChangeMessage();
+        return;
+    }
+    if (worker != nullptr) worker->cancel(); // finishInference() will move the state to Idle
+}
+
+void OmniVoiceProcessor::clearMorphResult()
+{
+    JUCE_ASSERT_MESSAGE_THREAD
+    if (morphState.load() == MorphState::Processing || morphState.load() == MorphState::Capturing) return;
+    auditioning.store (false);
+    {
+        const juce::ScopedLock sl (morphLock);
+        if (morphFile.getParentDirectory().getFileName() == "OmniVoiceLab") morphFile.deleteFile();
+        morphFile = juce::File();
+        morphError = {};
+        morphStage = {};
+    }
+    morphState.store (MorphState::Idle);
+    sendChangeMessage();
+}
+
+void OmniVoiceProcessor::setAuditioning (bool shouldPlay)
+{
+    if (shouldPlay && (morphState.load() != MorphState::Ready || resultBuffer.getNumSamples() == 0)) return;
+    auditionPos.store (0);
+    auditioning.store (shouldPlay, std::memory_order_release);
+    sendChangeMessage();
+}
+
+juce::File OmniVoiceProcessor::getMorphOutputFile() const
+{
+    const juce::ScopedLock sl (morphLock);
+    return morphFile;
+}
+
+OmniVoiceProcessor::MorphStatus OmniVoiceProcessor::getMorphStatus() const
+{
+    MorphStatus st;
+    st.state = morphState.load();
+    st.maxSeconds = maxCaptureSeconds;
+    st.capturedSeconds = sr > 0 ? cacheWritePos.load() / sr : 0.0;
+    st.progress = inferenceProgress.load();
+    st.auditioning = auditioning.load();
+    const juce::ScopedLock sl (morphLock);
+    st.stage = morphStage;
+    st.engine = morphEngine;
+    st.error = morphError;
+    st.file = morphFile;
+    st.modelDirectory = omni::ai::userModelDirectory();
+    return st;
+}
+
+void OmniVoiceProcessor::CaptureWatcher::timerCallback()
+{
+    // auto-stop when the cache is full
+    if (owner.morphState.load() == MorphState::Capturing
+        && owner.cacheWritePos.load() >= owner.offlineCacheBuffer.getNumSamples())
+        owner.stopCaptureAndProcess();
+    else
+        owner.sendChangeMessage(); // capture time display
+}

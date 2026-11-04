@@ -1,19 +1,44 @@
 #pragma once
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_dsp/juce_dsp.h>
+#include <juce_audio_formats/juce_audio_formats.h>
+#include <juce_events/juce_events.h>
 #include "Params.h"
 #include "Telemetry.h"
 #include "dsp/VocalPrep.h"
 #include "dsp/PitchEngine.h"
-#include "dsp/Metamorph.h"
+#include "ai_engine/VoiceConversionEngine.h"
 #include "dsp/Mutator.h"
 #include "dsp/Choir.h"
 
-class OmniVoiceProcessor : public juce::AudioProcessor
+class OmniVoiceProcessor : public juce::AudioProcessor,
+                           public juce::ChangeBroadcaster // notifies the editor about Metamorph job changes
 {
 public:
+    //==============================================================================
+    // Metamorph: offline AI capture -> inference -> WAV workflow
+    enum class MorphState : int { Idle = 0, Capturing, Processing, Ready, Error };
+
+    struct MorphStatus
+    {
+        MorphState state = MorphState::Idle;
+        double capturedSeconds = 0, maxSeconds = 0;
+        float progress = 0;
+        juce::String stage, engine, error;
+        juce::File file, modelDirectory;
+        bool auditioning = false;
+    };
+
+    void startCapture();               // Idle/Ready/Error -> Capturing
+    void stopCaptureAndProcess();      // Capturing -> Processing (launches startAIInference)
+    void cancelInference();            // Processing -> Idle
+    void clearMorphResult();           // Ready/Error -> Idle (deletes the temp WAV)
+    void setAuditioning (bool shouldPlay);
+    MorphStatus getMorphStatus() const; // message thread
+    juce::File getMorphOutputFile() const;
+
     OmniVoiceProcessor();
-    ~OmniVoiceProcessor() override = default;
+    ~OmniVoiceProcessor() override;
 
     void prepareToPlay (double sampleRate, int samplesPerBlock) override;
     void releaseResources() override {}
@@ -76,6 +101,8 @@ private:
         std::atomic<float>* morph_amount = nullptr;
         std::atomic<float>* morph_rangeMatching = nullptr;
         std::atomic<float>* morph_transforming = nullptr;
+        std::atomic<float>* morph_sibilance = nullptr;
+        std::atomic<float>* morph_transpose = nullptr;
         std::atomic<float>* mut_on = nullptr;
         std::atomic<float>* mut_ring = nullptr;
         std::atomic<float>* mut_mode = nullptr;
@@ -93,7 +120,37 @@ private:
 
     omni::VocalPrep prep;
     omni::PitchEngine pitch;
-    omni::Metamorph morph;
+    void startAIInference();
+    void finishInference (juce::Result result, juce::File file, std::vector<float> rendered, juce::String engineDescription);
+    juce::File createOutputFile() const;
+
+    omni::ai::VoiceConversionEngine aiEngine; // used only on the worker thread (declared before `worker`)
+    class InferenceWorker;
+    std::unique_ptr<InferenceWorker> worker;
+
+    std::atomic<MorphState> morphState { MorphState::Idle };
+    std::atomic<bool> isCapturing { false };
+    juce::AudioBuffer<float> offlineCacheBuffer;   // mono capture at the Metamorph slot (post Auto-Tune)
+    std::atomic<int> cacheWritePos { 0 };
+    std::atomic<float> inferenceProgress { 0.0f };
+    static constexpr double maxCaptureSeconds = 120.0;
+
+    juce::AudioBuffer<float> resultBuffer;         // rendered take for in-plugin audition
+    std::atomic<bool> auditioning { false };
+    std::atomic<int> auditionPos { 0 };
+
+    juce::CriticalSection morphLock;                // guards the strings/file below (message + worker threads)
+    juce::String morphStage, morphEngine, morphError;
+    juce::File morphFile;
+
+    struct CaptureWatcher : juce::Timer
+    {
+        explicit CaptureWatcher (OmniVoiceProcessor& o) : owner (o) {}
+        void timerCallback() override;
+        OmniVoiceProcessor& owner;
+    } captureWatcher { *this };
+
+    JUCE_DECLARE_WEAK_REFERENCEABLE (OmniVoiceProcessor)
     omni::Mutator mutator;
     omni::Choir choir;
     juce::dsp::Limiter<float> limiter;

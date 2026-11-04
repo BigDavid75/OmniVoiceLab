@@ -71,6 +71,17 @@ jobs:
           BIN=$(find build -type f \( -name OmniVoiceTests -o -name OmniVoiceTests.exe \) | head -1)
           "$BIN"
 
+      # Metamorph AI path: export small untrained graphs with the real exporter and run them through the
+      # C++ engine (ONNX Runtime loaded at runtime). Verifies the Python <-> C++ graph contract end to end.
+      - name: ONNX export + C++ inference smoke test
+        if: runner.os == 'Linux'
+        run: |
+          python3 -m pip install --quiet --index-url https://download.pytorch.org/whl/cpu torch
+          python3 -m pip install --quiet -r ml/requirements.txt
+          python3 ml/export_model.py --out /tmp/omni_models --random-init --encoder-layers 2 --verify
+          OMNIVOICE_MODEL_DIR=/tmp/omni_models build/plugin/OmniVoiceTests_artefacts/Release/OmniVoiceTests | tee onnx_test.log
+          grep -q "ONNX encoder+decoder render" onnx_test.log
+
       - name: Package
         shell: bash
         run: |
@@ -83,9 +94,11 @@ jobs:
             # Ad-hoc sign so Apple Silicon hosts will load the bundles (not notarised).
             for b in out/*.vst3 out/*.component out/*.app; do codesign --force --deep --sign - "$b"; done
           elif [ "$RUNNER_OS" == "Windows" ]; then
-            cp "$ART/Standalone/OmniVoice Lab.exe" out/
+            mkdir -p "out/OmniVoice Lab (Standalone)"
+            cp "$ART/Standalone/OmniVoice Lab.exe" "$ART/Standalone/onnxruntime.dll" "out/OmniVoice Lab (Standalone)/"
           else
-            cp "$ART/Standalone/OmniVoice Lab" out/
+            mkdir -p "out/OmniVoice Lab (Standalone)"
+            cp "$ART/Standalone/OmniVoice Lab" "$ART/Standalone/libonnxruntime.so.1" "out/OmniVoice Lab (Standalone)/"
           fi
           cp docs/INSTALL.md out/
 

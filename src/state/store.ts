@@ -14,7 +14,7 @@ export interface VoiceNode {
 export interface PluginParams {
   prep: { on: boolean; gate: number; deEss: number; air: number; lowCut: number; presence: number; warmth: number };
   tune: { on: boolean; speed: number; flex: number; vibrato: boolean; key: number; scale: string; pitch: number };
-  morph: { on: boolean; model: string; amount: number; rangeMatching: boolean; transforming: boolean };
+  morph: { on: boolean; model: string; amount: number; rangeMatching: boolean; transforming: boolean; sibilance: number; transpose: number };
   mutator: { on: boolean; ring: number; mode: MutationMode; shift: number; amount: number };
   choir: { on: boolean; spread: number; depth: number; detune: number; humanize: number; mix: number; voices: VoiceNode[] };
   macros: Record<MacroId, { x: number; y: number }>;
@@ -63,7 +63,7 @@ export function defaultVoices(): VoiceNode[] {
 export const DEFAULTS: PluginParams = {
   prep: { on: true, gate: 0.35, deEss: 0.4, air: 0.45, lowCut: 0.3, presence: 0.5, warmth: 0.4 },
   tune: { on: true, speed: 0.2, flex: 0.25, vibrato: true, key: 0, scale: 'Major', pitch: 0 },
-  morph: { on: true, model: 'Honeyed Soul', amount: 0.65, rangeMatching: true, transforming: true },
+  morph: { on: true, model: 'Honeyed Soul', amount: 0.65, rangeMatching: true, transforming: true, sibilance: 0.8, transpose: 0 },
   mutator: { on: true, ring: 0.3, mode: 'android', shift: 0.5, amount: 0.25 },
   choir: { on: true, spread: 0.6, depth: 0.5, detune: 0.35, humanize: 0.4, mix: 0.35, voices: defaultVoices() },
   macros: {

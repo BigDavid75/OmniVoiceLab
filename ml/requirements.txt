@@ -1,0 +1,7 @@
+# torch is installed separately (pick the CPU or CUDA wheel for your machine): https://pytorch.org/get-started/locally/
+onnx>=1.16
+onnxruntime>=1.20
+onnxscript>=0.1
+numpy
+# optional: load ContentVec / HuBERT weights from Hugging Face (--contentvec lengyue233/content-vec-best)
+# transformers>=4.40

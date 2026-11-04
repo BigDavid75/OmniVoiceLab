@@ -15,5 +15,6 @@ FetchContent_Declare(JUCE
     GIT_TAG 8.0.4
     GIT_SHALLOW TRUE)
 FetchContent_MakeAvailable(JUCE)
+set(FETCHCONTENT_QUIET OFF)
 
 add_subdirectory(plugin)

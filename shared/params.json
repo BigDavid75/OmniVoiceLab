@@ -263,6 +263,29 @@
    "default": true
   },
   {
+   "id": "morph_sibilance",
+   "path": [
+    "morph",
+    "sibilance"
+   ],
+   "name": "Sibilance Preserve",
+   "type": "float",
+   "default": 0.8,
+   "unit": ""
+  },
+  {
+   "id": "morph_transpose",
+   "path": [
+    "morph",
+    "transpose"
+   ],
+   "name": "Morph Transpose",
+   "type": "int",
+   "min": -12,
+   "max": 12,
+   "default": 0
+  },
+  {
    "id": "mut_on",
    "path": [
     "mutator",

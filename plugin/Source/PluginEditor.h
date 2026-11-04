@@ -6,17 +6,36 @@
 /** Hosts the React UI (bundled into the binary) in a native WebView and bridges it to the processor:
       UI  -> C++ : "ready", "setParam", "uiState", "openAudioSettings"
       C++ -> UI  : "init", "params", "telemetry"                                              */
-class OmniVoiceEditor : public juce::AudioProcessorEditor, private juce::Timer
+class OmniVoiceEditor : public juce::AudioProcessorEditor,      // a juce::Component
+                        public juce::DragAndDropContainer,       // external file drag into the DAW timeline
+                        private juce::Timer,
+                        private juce::ChangeListener
 {
 public:
     explicit OmniVoiceEditor (OmniVoiceProcessor&);
     ~OmniVoiceEditor() override;
 
     void resized() override;
-    void paint (juce::Graphics& g) override { g.fillAll (juce::Colour (0xff12151b)); }
+    void paint (juce::Graphics& g) override;
+
+    // Native Metamorph dock (below the WebView): Record / Processing... / Drag Me
+    void mouseDown (const juce::MouseEvent& e) override;
+    void mouseDrag (const juce::MouseEvent& e) override;
+    void mouseUp (const juce::MouseEvent& e) override;
+    void mouseMove (const juce::MouseEvent& e) override;
+    void mouseExit (const juce::MouseEvent& e) override;
 
 private:
     void timerCallback() override;
+    void changeListenerCallback (juce::ChangeBroadcaster*) override { repaint (dockBounds()); }
+    void handleMorphCommand (const juce::String& cmd);
+    juce::var morphTelemetry();
+
+    juce::Rectangle<int> dockBounds() const;
+    juce::Rectangle<int> recordButtonBounds() const;
+    juce::Rectangle<int> dragHandleBounds() const;
+    juce::Rectangle<int> secondaryButtonBounds() const;
+    bool dragStarted = false, hoverDrag = false;
     juce::WebBrowserComponent::Options makeOptions();
     std::optional<juce::WebBrowserComponent::Resource> getResource (const juce::String& url);
 

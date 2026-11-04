@@ -3,7 +3,7 @@
 //   C++ -> UI : "init" {params, ui, info}, "params" {id: value}, "telemetry" {...}
 import paramsJson from '../../shared/params.json';
 import { usePlugin, type PluginState } from '../state/store';
-import type { AudioHost, HostInfo, PitchPoint, Tap } from './types';
+import type { AudioHost, HostInfo, MorphCommand, MorphJob, PitchPoint, Tap } from './types';
 
 interface JuceBackend {
   addEventListener(id: string, fn: (payload: any) => void): unknown;
@@ -36,6 +36,7 @@ interface Telemetry {
   carrierHz: number;
   pos: number;
   cpu: number;
+  morph?: MorphJob;
 }
 
 const HISTORY = 360;
@@ -68,6 +69,7 @@ export class PluginBridge implements AudioHost {
   gateOpen = 1;
   deEssReduction = 0;
   carrierHz = 200;
+  morphJob: MorphJob | null = null;
 
   private t: Telemetry | null = null;
   private inWave = new Float32Array(512);
@@ -147,6 +149,7 @@ export class PluginBridge implements AudioHost {
     this.gateOpen = t.gate;
     this.deEssReduction = t.deEss;
     this.carrierHz = t.carrierHz;
+    this.morphJob = t.morph ?? null;
     for (const [raw, out, target] of t.pitch) {
       this.pitch.push({ raw, out: out || 0, target });
       if (this.pitch.length > HISTORY) this.pitch.shift();
@@ -173,6 +176,10 @@ export class PluginBridge implements AudioHost {
       window.clearTimeout(this.uiTimer);
       this.uiTimer = window.setTimeout(() => this.backend.emitEvent('uiState', { json: ui }), 200);
     }
+  }
+
+  morphCommand(cmd: MorphCommand) {
+    this.backend.emitEvent('morph', { cmd });
   }
 
   openAudioSettings() {
