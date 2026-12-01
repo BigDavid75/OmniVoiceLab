@@ -109,7 +109,7 @@ jobs:
           mkdir -p ~/Library/Audio/Plug-Ins/Components
           cp -R "out/OmniVoice Lab.component" ~/Library/Audio/Plug-Ins/Components/
           killall -9 AudioComponentRegistrar || true
-          auval -v aufx Omvl Plab
+          auval -v aumf Omvl Plab   # music effect (audio + MIDI input for Auto-Tune target notes)
 
       - name: Validate VST3 (pluginval)
         continue-on-error: true

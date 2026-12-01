@@ -5,6 +5,7 @@ export type ModuleId = 'prep' | 'tune' | 'morph' | 'mutator' | 'choir';
 export type MacroId = 'vibe' | 'harmony' | 'morph' | 'texture';
 export type MutationMode = 'mutation' | 'android' | 'monster';
 export type InputSource = 'demo' | 'mic';
+export type NoteState = 'On' | 'Bypass' | 'Remove';
 
 export interface VoiceNode {
   x: number; // -1 (left) .. 1 (right)
@@ -13,7 +14,13 @@ export interface VoiceNode {
 
 export interface PluginParams {
   prep: { on: boolean; gate: number; deEss: number; air: number; lowCut: number; presence: number; warmth: number };
-  tune: { on: boolean; speed: number; flex: number; vibrato: boolean; key: number; scale: string; pitch: number };
+  tune: {
+    on: boolean; speed: number; flex: number; vibrato: boolean; key: number; scale: string; pitch: number;
+    mode: 'Auto' | 'Graph'; quality: 'Low Latency' | 'High Quality'; style: 'Modern' | 'Classic';
+    input: 'Soprano' | 'Alto/Tenor' | 'Low Male' | 'Instrument'; humanize: number; formant: boolean; throat: number;
+    midi: boolean; octaveSync: boolean; vibRate: number; vibDepth: number; vibFormant: number; vibAmp: number;
+    vibDelay: number; vibOnset: number; graphRetune: number; note0: NoteState; note1: NoteState; note2: NoteState; note3: NoteState; note4: NoteState; note5: NoteState; note6: NoteState; note7: NoteState; note8: NoteState; note9: NoteState; note10: NoteState; note11: NoteState;
+  };
   morph: { on: boolean; model: string; amount: number; rangeMatching: boolean; transforming: boolean; sibilance: number; transpose: number };
   mutator: { on: boolean; ring: number; mode: MutationMode; shift: number; amount: number };
   choir: { on: boolean; spread: number; depth: number; detune: number; humanize: number; mix: number; voices: VoiceNode[] };
@@ -62,7 +69,12 @@ export function defaultVoices(): VoiceNode[] {
 
 export const DEFAULTS: PluginParams = {
   prep: { on: true, gate: 0.35, deEss: 0.4, air: 0.45, lowCut: 0.3, presence: 0.5, warmth: 0.4 },
-  tune: { on: true, speed: 0.2, flex: 0.25, vibrato: true, key: 0, scale: 'Major', pitch: 0 },
+  tune: {
+    on: true, speed: 0.2, flex: 0.25, vibrato: true, key: 0, scale: 'Major', pitch: 0,
+    mode: 'Auto', quality: 'Low Latency', style: 'Modern', input: 'Alto/Tenor', humanize: 0, formant: true, throat: 0.5,
+    midi: false, octaveSync: true, vibRate: 0.5, vibDepth: 0, vibFormant: 0, vibAmp: 0, vibDelay: 0.2, vibOnset: 0.2,
+    graphRetune: 0.15, note0: 'On', note1: 'On', note2: 'On', note3: 'On', note4: 'On', note5: 'On', note6: 'On', note7: 'On', note8: 'On', note9: 'On', note10: 'On', note11: 'On',
+  },
   morph: { on: true, model: 'Honeyed Soul', amount: 0.65, rangeMatching: true, transforming: true, sibilance: 0.8, transpose: 0 },
   mutator: { on: true, ring: 0.3, mode: 'android', shift: 0.5, amount: 0.25 },
   choir: { on: true, spread: 0.6, depth: 0.5, detune: 0.35, humanize: 0.4, mix: 0.35, voices: defaultVoices() },

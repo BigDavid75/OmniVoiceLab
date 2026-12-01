@@ -2,6 +2,7 @@
 #include <juce_gui_extra/juce_gui_extra.h>
 #include <juce_dsp/juce_dsp.h>
 #include "PluginProcessor.h"
+#include "AutoTune/UI/AutoTuneEditorComponent.h"
 
 /** Hosts the React UI (bundled into the binary) in a native WebView and bridges it to the processor:
       UI  -> C++ : "ready", "setParam", "uiState", "openAudioSettings"
@@ -36,6 +37,10 @@ private:
     juce::Rectangle<int> dragHandleBounds() const;
     juce::Rectangle<int> secondaryButtonBounds() const;
     bool dragStarted = false, hoverDrag = false;
+
+    // Auto-Tune Pro native editor (replaces the rack WebView while open)
+    void showAutoTune (bool show);
+    std::unique_ptr<omni::at::AutoTuneEditorComponent> autoTuneView;
     juce::WebBrowserComponent::Options makeOptions();
     std::optional<juce::WebBrowserComponent::Resource> getResource (const juce::String& url);
 

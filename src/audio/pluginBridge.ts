@@ -182,6 +182,10 @@ export class PluginBridge implements AudioHost {
     this.backend.emitEvent('morph', { cmd });
   }
 
+  openAutoTune() {
+    this.backend.emitEvent('openAutoTune', {});
+  }
+
   openAudioSettings() {
     this.backend.emitEvent('openAudioSettings', {});
   }

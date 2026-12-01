@@ -183,11 +183,13 @@
    "choices": [
     "Chromatic",
     "Major",
-    "Minor",
-    "Harm. Minor",
+    "Natural Minor",
+    "Harmonic Minor",
+    "Melodic Minor",
+    "Dorian",
+    "Mixolydian",
     "Pentatonic",
-    "Blues",
-    "Dorian"
+    "Blues"
    ],
    "default": "Major"
   },
@@ -197,11 +199,378 @@
     "tune",
     "pitch"
    ],
-   "name": "Pitch",
+   "name": "Transpose",
    "type": "int",
    "min": -12,
    "max": 12,
    "default": 0
+  },
+  {
+   "id": "tune_mode",
+   "path": [
+    "tune",
+    "mode"
+   ],
+   "name": "Auto-Tune Mode",
+   "type": "choice",
+   "choices": [
+    "Auto",
+    "Graph"
+   ],
+   "default": "Auto"
+  },
+  {
+   "id": "tune_quality",
+   "path": [
+    "tune",
+    "quality"
+   ],
+   "name": "Processing",
+   "type": "choice",
+   "choices": [
+    "Low Latency",
+    "High Quality"
+   ],
+   "default": "Low Latency"
+  },
+  {
+   "id": "tune_style",
+   "path": [
+    "tune",
+    "style"
+   ],
+   "name": "Correction Style",
+   "type": "choice",
+   "choices": [
+    "Modern",
+    "Classic"
+   ],
+   "default": "Modern"
+  },
+  {
+   "id": "tune_input",
+   "path": [
+    "tune",
+    "input"
+   ],
+   "name": "Input Type",
+   "type": "choice",
+   "choices": [
+    "Soprano",
+    "Alto/Tenor",
+    "Low Male",
+    "Instrument"
+   ],
+   "default": "Alto/Tenor"
+  },
+  {
+   "id": "tune_humanize",
+   "path": [
+    "tune",
+    "humanize"
+   ],
+   "name": "Humanize",
+   "type": "float",
+   "default": 0.0,
+   "unit": ""
+  },
+  {
+   "id": "tune_formant",
+   "path": [
+    "tune",
+    "formant"
+   ],
+   "name": "Formant Correction",
+   "type": "bool",
+   "default": true
+  },
+  {
+   "id": "tune_throat",
+   "path": [
+    "tune",
+    "throat"
+   ],
+   "name": "Throat Length",
+   "type": "float",
+   "default": 0.5,
+   "unit": ""
+  },
+  {
+   "id": "tune_midi",
+   "path": [
+    "tune",
+    "midi"
+   ],
+   "name": "MIDI Target Notes",
+   "type": "bool",
+   "default": false
+  },
+  {
+   "id": "tune_octaveSync",
+   "path": [
+    "tune",
+    "octaveSync"
+   ],
+   "name": "Octave Sync",
+   "type": "bool",
+   "default": true
+  },
+  {
+   "id": "tune_vibRate",
+   "path": [
+    "tune",
+    "vibRate"
+   ],
+   "name": "Vibrato Rate",
+   "type": "float",
+   "default": 0.5,
+   "unit": ""
+  },
+  {
+   "id": "tune_vibDepth",
+   "path": [
+    "tune",
+    "vibDepth"
+   ],
+   "name": "Vibrato Pitch Amount",
+   "type": "float",
+   "default": 0.0,
+   "unit": ""
+  },
+  {
+   "id": "tune_vibFormant",
+   "path": [
+    "tune",
+    "vibFormant"
+   ],
+   "name": "Vibrato Formant Variation",
+   "type": "float",
+   "default": 0.0,
+   "unit": ""
+  },
+  {
+   "id": "tune_vibAmp",
+   "path": [
+    "tune",
+    "vibAmp"
+   ],
+   "name": "Vibrato Amplitude Variation",
+   "type": "float",
+   "default": 0.0,
+   "unit": ""
+  },
+  {
+   "id": "tune_vibDelay",
+   "path": [
+    "tune",
+    "vibDelay"
+   ],
+   "name": "Vibrato Delay",
+   "type": "float",
+   "default": 0.2,
+   "unit": ""
+  },
+  {
+   "id": "tune_vibOnset",
+   "path": [
+    "tune",
+    "vibOnset"
+   ],
+   "name": "Vibrato Onset Rate",
+   "type": "float",
+   "default": 0.2,
+   "unit": ""
+  },
+  {
+   "id": "tune_graphRetune",
+   "path": [
+    "tune",
+    "graphRetune"
+   ],
+   "name": "Graph Retune Speed",
+   "type": "float",
+   "default": 0.15,
+   "unit": ""
+  },
+  {
+   "id": "tune_note0",
+   "path": [
+    "tune",
+    "note0"
+   ],
+   "name": "Note C",
+   "type": "choice",
+   "choices": [
+    "On",
+    "Bypass",
+    "Remove"
+   ],
+   "default": "On"
+  },
+  {
+   "id": "tune_note1",
+   "path": [
+    "tune",
+    "note1"
+   ],
+   "name": "Note C#",
+   "type": "choice",
+   "choices": [
+    "On",
+    "Bypass",
+    "Remove"
+   ],
+   "default": "On"
+  },
+  {
+   "id": "tune_note2",
+   "path": [
+    "tune",
+    "note2"
+   ],
+   "name": "Note D",
+   "type": "choice",
+   "choices": [
+    "On",
+    "Bypass",
+    "Remove"
+   ],
+   "default": "On"
+  },
+  {
+   "id": "tune_note3",
+   "path": [
+    "tune",
+    "note3"
+   ],
+   "name": "Note D#",
+   "type": "choice",
+   "choices": [
+    "On",
+    "Bypass",
+    "Remove"
+   ],
+   "default": "On"
+  },
+  {
+   "id": "tune_note4",
+   "path": [
+    "tune",
+    "note4"
+   ],
+   "name": "Note E",
+   "type": "choice",
+   "choices": [
+    "On",
+    "Bypass",
+    "Remove"
+   ],
+   "default": "On"
+  },
+  {
+   "id": "tune_note5",
+   "path": [
+    "tune",
+    "note5"
+   ],
+   "name": "Note F",
+   "type": "choice",
+   "choices": [
+    "On",
+    "Bypass",
+    "Remove"
+   ],
+   "default": "On"
+  },
+  {
+   "id": "tune_note6",
+   "path": [
+    "tune",
+    "note6"
+   ],
+   "name": "Note F#",
+   "type": "choice",
+   "choices": [
+    "On",
+    "Bypass",
+    "Remove"
+   ],
+   "default": "On"
+  },
+  {
+   "id": "tune_note7",
+   "path": [
+    "tune",
+    "note7"
+   ],
+   "name": "Note G",
+   "type": "choice",
+   "choices": [
+    "On",
+    "Bypass",
+    "Remove"
+   ],
+   "default": "On"
+  },
+  {
+   "id": "tune_note8",
+   "path": [
+    "tune",
+    "note8"
+   ],
+   "name": "Note G#",
+   "type": "choice",
+   "choices": [
+    "On",
+    "Bypass",
+    "Remove"
+   ],
+   "default": "On"
+  },
+  {
+   "id": "tune_note9",
+   "path": [
+    "tune",
+    "note9"
+   ],
+   "name": "Note A",
+   "type": "choice",
+   "choices": [
+    "On",
+    "Bypass",
+    "Remove"
+   ],
+   "default": "On"
+  },
+  {
+   "id": "tune_note10",
+   "path": [
+    "tune",
+    "note10"
+   ],
+   "name": "Note A#",
+   "type": "choice",
+   "choices": [
+    "On",
+    "Bypass",
+    "Remove"
+   ],
+   "default": "On"
+  },
+  {
+   "id": "tune_note11",
+   "path": [
+    "tune",
+    "note11"
+   ],
+   "name": "Note B",
+   "type": "choice",
+   "choices": [
+    "On",
+    "Bypass",
+    "Remove"
+   ],
+   "default": "On"
   },
   {
    "id": "morph_on",

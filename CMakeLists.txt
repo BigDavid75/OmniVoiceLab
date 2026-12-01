@@ -15,6 +15,18 @@ FetchContent_Declare(JUCE
     GIT_TAG 8.0.4
     GIT_SHALLOW TRUE)
 FetchContent_MakeAvailable(JUCE)
+
+# Signalsmith Stretch (MIT): formant-preserving phase-vocoder pitch shifting for Auto-Tune High Quality mode.
+# Header-only; signalsmith-linear (its FFT/STFT dependency) is declared first so Stretch reuses it.
+FetchContent_Declare(signalsmith-linear
+    GIT_REPOSITORY https://github.com/Signalsmith-Audio/linear.git
+    GIT_TAG 0.6.6
+    GIT_SHALLOW TRUE)
+FetchContent_Declare(signalsmith-stretch
+    GIT_REPOSITORY https://github.com/Signalsmith-Audio/signalsmith-stretch.git
+    GIT_TAG 1.4.0
+    GIT_SHALLOW TRUE)
+FetchContent_MakeAvailable(signalsmith-linear signalsmith-stretch)
 set(FETCHCONTENT_QUIET OFF)
 
 add_subdirectory(plugin)

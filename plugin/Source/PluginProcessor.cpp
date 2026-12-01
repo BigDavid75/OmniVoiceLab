@@ -33,6 +33,8 @@ OmniVoiceProcessor::OmniVoiceProcessor()
     raw.morph_transforming = apvts.getRawParameterValue ("morph_transforming");
     raw.morph_sibilance = apvts.getRawParameterValue ("morph_sibilance");
     raw.morph_transpose = apvts.getRawParameterValue ("morph_transpose");
+    atParams.attach (apvts);
+    autoTuneController.startTimerHz (30);
     raw.mut_on = apvts.getRawParameterValue ("mut_on");
     raw.mut_ring = apvts.getRawParameterValue ("mut_ring");
     raw.mut_mode = apvts.getRawParameterValue ("mut_mode");
@@ -49,6 +51,7 @@ OmniVoiceProcessor::OmniVoiceProcessor()
 OmniVoiceProcessor::~OmniVoiceProcessor()
 {
     captureWatcher.stopTimer();
+    autoTuneController.stopTimer();
     worker.reset(); // terminates ONNX Runtime and joins the inference thread
 }
 
@@ -69,7 +72,9 @@ void OmniVoiceProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     work.setSize (2, n);
     dryCopy.setSize (2, n);
     prep.prepare (sr);
-    pitch.prepare (sr);
+    autoTune.prepare (sr, n);
+    reportedLatency = autoTune.latencySamples ((omni::at::Quality) omni::at::AutoTuneParameters::i (atParams.quality));
+    setLatencySamples (reportedLatency);
     // Metamorph capture cache (mono, post Auto-Tune). Never reallocated while a take is being captured/processed.
     const int cacheLen = (int) (sr * maxCaptureSeconds);
     if (offlineCacheBuffer.getNumSamples() != cacheLen && morphState.load() != MorphState::Capturing && morphState.load() != MorphState::Processing)
@@ -89,7 +94,7 @@ void OmniVoiceProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     ownClock = 0.0;
 }
 
-void OmniVoiceProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
+void OmniVoiceProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)
 {
     juce::ScopedNoDenormals noDenormals;
     const int n = buffer.getNumSamples();
@@ -131,11 +136,8 @@ void OmniVoiceProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::M
     telemetry.gateOpen.store (prep.getGateOpen());
     telemetry.deEssReduction.store (prep.getDeEssReduction());
 
-    // ---- Auto-Tune ----
-    // (Metamorph's Range Matching now runs offline inside the AI render, so no live range shift is requested.)
-    const omni::PitchEngine::Params pp { b (raw.tune_on), v (raw.tune_speed), v (raw.tune_flex), b (raw.tune_vibrato),
-                                         (int) v (raw.tune_key), (int) v (raw.tune_scale), (int) v (raw.tune_pitch), 0.0f };
-    pitch.process (m, n, pp, pitchRing);
+    // ---- Auto-Tune (Auto/Graph mode, MIDI target notes, host transport) ----
+    autoTune.process (m, n, midi, getPlayHead(), pitchRing);
 
     // ---- Metamorph: capture the (tuned) vocal into the offline cache; optional audition of the render ----
     if (isCapturing.load (std::memory_order_acquire))
@@ -243,6 +245,13 @@ void OmniVoiceProcessor::getStateInformation (juce::MemoryBlock& destData)
     auto state = apvts.copyState();
     state.setProperty ("ui", getUiState(), nullptr);
     state.setProperty ("morphFile", getMorphOutputFile().getFullPathName(), nullptr);
+    // Auto-Tune: Graph Mode document (captured contour + notes + curves, base64 blobs), keyboard, A/B
+    {
+        const juce::ScopedLock sl (graph.lock);
+        state.appendChild (graph.toValueTree(), nullptr);
+    }
+    state.setProperty ("atKeyboard", keyboard.toString(), nullptr);
+    state.appendChild (abState.toValueTree(), nullptr);
     if (auto xml = state.createXml()) copyXmlToBinary (*xml, destData);
 }
 
@@ -265,9 +274,95 @@ void OmniVoiceProcessor::setStateInformation (const void* data, int sizeInBytes)
                 morphStage = "Restored previous render";
                 morphState.store (MorphState::Ready);
             }
+            // Auto-Tune Graph Mode document, 78-key states and A/B slots
+            if (auto g = tree.getChildWithName ("AutoTuneGraph"); g.isValid())
+            {
+                {
+                    const juce::ScopedLock sl (graph.lock);
+                    graph.fromValueTree (g);
+                }
+                tree.removeChild (g, nullptr);
+            }
+            if (auto ab = tree.getChildWithName ("AB"); ab.isValid())
+            {
+                abState.fromValueTree (ab);
+                tree.removeChild (ab, nullptr);
+            }
+            keyboard.fromString (tree.getProperty ("atKeyboard").toString());
+            tree.removeProperty ("atKeyboard", nullptr);
+            graphUndo.clearUndoHistory();
+            graphEdited();
             apvts.replaceState (tree);
         }
     }
+}
+
+//==============================================================================
+// Auto-Tune housekeeping (message thread)
+//==============================================================================
+void OmniVoiceProcessor::syncAutoTune()
+{
+    // Track Pitch captures -> Graph document
+    {
+        const juce::ScopedLock sl (graph.lock);
+        autoTune.tracker.popCaptures ([this] (const omni::at::CapturePoint& c) { graph.addCapture (c); });
+    }
+    // visualizer history
+    autoTune.popVisPoints ([this] (const omni::at::VisPoint& v) { visHistory.push_back (v); });
+    if (visHistory.size() > 900) visHistory.erase (visHistory.begin(), visHistory.begin() + (long) (visHistory.size() - 600));
+
+    // re-render the Graph Mode override and hand it to the audio thread (wait-free triple buffer)
+    if (graphDirty.exchange (false))
+    {
+        const juce::ScopedLock sl (graph.lock);
+        graph.render (graphBuffer.backBuffer());
+        graphBuffer.publish();
+    }
+
+    // Auto-Detect Input Range result -> Input Type parameter
+    const int detected = autoTune.takeAutoDetectResult();
+    if (detected >= 0)
+        if (auto* prm = apvts.getParameter ("tune_input"))
+        {
+            prm->beginChangeGesture();
+            prm->setValueNotifyingHost (prm->convertTo0to1 ((float) detected));
+            prm->endChangeGesture();
+        }
+
+    // Low Latency <-> High Quality changes the reported latency
+    const int lat = autoTune.latencySamples ((omni::at::Quality) omni::at::AutoTuneParameters::i (atParams.quality));
+    if (lat != reportedLatency)
+    {
+        reportedLatency = lat;
+        setLatencySamples (lat);
+    }
+}
+
+void OmniVoiceProcessor::setTrackPitch (bool armed)
+{
+    autoTune.trackPitchArmed.store (armed);
+}
+
+int OmniVoiceProcessor::makeGraphNotes()
+{
+    syncAutoTune(); // include the newest captures
+    std::array<omni::at::NoteState, 12> states {};
+    for (int i = 0; i < 12; ++i) states[(size_t) i] = (omni::at::NoteState) omni::at::AutoTuneParameters::i (atParams.notes[(size_t) i]);
+    const int key = omni::at::AutoTuneParameters::i (atParams.key), scale = omni::at::AutoTuneParameters::i (atParams.scale);
+    int created = 0;
+    omni::at::GraphEdits::perform (graphUndo, graph, "Make Notes",
+                                   [&] (omni::at::GraphTimelineData& d) { created = d.makeNotes (key, scale, states); },
+                                   [this] { graphEdited(); });
+    return created;
+}
+
+void OmniVoiceProcessor::clearGraph()
+{
+    omni::at::GraphEdits::perform (graphUndo, graph, "Clear Graph",
+                                   [] (omni::at::GraphTimelineData& d) { d.notes().clear(); d.curves().clear(); d.touch(); },
+                                   [this] { graphEdited(); });
+    const juce::ScopedLock sl (graph.lock);
+    graph.clearCapture();
 }
 
 #if OMNI_HEADLESS

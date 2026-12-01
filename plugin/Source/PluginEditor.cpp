@@ -50,7 +50,27 @@ OmniVoiceEditor::~OmniVoiceEditor()
         if (auto* prm = proc.apvts.getParameter (id)) prm->endChangeGesture();
 }
 
-void OmniVoiceEditor::resized() { browser.setBounds (getLocalBounds().withTrimmedBottom (kDockH)); }
+void OmniVoiceEditor::resized()
+{
+    const auto area = getLocalBounds().withTrimmedBottom (kDockH);
+    const bool proOpen = autoTuneView != nullptr && autoTuneView->isVisible();
+    // A native WebView is a heavyweight child window that some platforms keep on top even when hidden,
+    // so while the Auto-Tune Pro editor is open the WebView is also collapsed to an empty rectangle.
+    browser.setBounds (proOpen ? juce::Rectangle<int> (area.getX(), area.getY(), 1, 1) : area);
+    if (autoTuneView) autoTuneView->setBounds (area);
+}
+
+void OmniVoiceEditor::showAutoTune (bool show)
+{
+    if (show && ! autoTuneView)
+    {
+        autoTuneView = std::make_unique<omni::at::AutoTuneEditorComponent> (proc, [this] { showAutoTune (false); });
+        addChildComponent (*autoTuneView);
+    }
+    if (autoTuneView) autoTuneView->setVisible (show);
+    browser.setVisible (! show);
+    resized();
+}
 
 juce::WebBrowserComponent::Options OmniVoiceEditor::makeOptions()
 {
@@ -65,6 +85,7 @@ juce::WebBrowserComponent::Options OmniVoiceEditor::makeOptions()
                     .withEventListener ("setParam", [this] (const juce::var& e) { handleSetParam (e); })
                     .withEventListener ("uiState", [this] (const juce::var& e) { proc.setUiState (e["json"].toString()); })
                     .withEventListener ("morph", [this] (const juce::var& e) { handleMorphCommand (e["cmd"].toString()); })
+                    .withEventListener ("openAutoTune", [this] (const juce::var&) { showAutoTune (true); })
                     .withEventListener ("openAudioSettings", [] (const juce::var&) {
                        #if JucePlugin_Build_Standalone
                         if (auto* holder = juce::StandalonePluginHolder::getInstance())

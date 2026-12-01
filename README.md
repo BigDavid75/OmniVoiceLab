@@ -24,7 +24,7 @@ Click **Start audio engine** (browsers need a user gesture before audio can play
 | Module | What it does in the audio graph | Visual |
 |---|---|---|
 | **Vocal Prep** | Lo-Cut HPF, Warmth low shelf, Presence bell, a dynamic **De-Ess** that ducks 7 kHz only when sibilant energy dominates, an **Air** shelf, and a level-driven **Noise Gate** | Scrolling dual envelope: raw input (cyan) vs. cleaned output (purple), with gate state and de-ess gain reduction |
-| **Auto-Tune Advanced** | Scale/key quantisation with **Retune Speed** (0–400 ms glide), **Flex-Tune** (lets natural deviation through), **Natural Vibrato** and a ±12 st **Pitch** transpose dial | Pitch graph covering 78 notes (MIDI 30–107): raw pitch (purple), corrected pitch (cyan), target-note steps, cents readout and an overview strip |
+| **Auto-Tune** (plug-in: Auto + Graph Mode Pro editor, see [docs/AUTOTUNE.md](docs/AUTOTUNE.md)) | Scale/key quantisation with **Retune Speed** (0–400 ms glide), **Flex-Tune** (lets natural deviation through), **Natural Vibrato** and a ±12 st **Pitch** transpose dial | Pitch graph covering 78 notes (MIDI 30–107): raw pitch (purple), corrected pitch (cyan), target-note steps, cents readout and an overview strip |
 | **Metamorph** | **Plug-in:** offline AI voice conversion. Capture the vocal, render it with a local ContentVec + RVC-style ONNX model (DSP fallback if no model is installed), then drag the WAV into the DAW. See [docs/METAMORPH.md](docs/METAMORPH.md). **Browser:** live formant/brightness preview | Iridescent concentric liquid rings driven by the module's output spectrum; drag the orb to set the amount; model picker, undo, timeline, Transform pill |
 | **Mutator** | Ring modulator (sine, square or triangle carrier), a waveshaper (soft drive, bit-crush staircase or monster saturation) and a sweepable **Shift** filter, plus **Amount** wet/dry | Weathered-metal panels (procedural SVG noise), with a live modulation ring around the Ring Mod dial |
 | **Choir** | 8 modulated delay/pan/filter taps. Each tap is fed by 4 of the 32 voice nodes, using their average position for pan, delay and air absorption | Perspective 3D room with **32 draggable voice nodes** and the spread/depth zone shown on the floor |
@@ -81,7 +81,8 @@ shared/params.json        single source of truth for parameter IDs/ranges/defaul
 plugin/
   Source/PluginProcessor  bus layout (mono/stereo in -> stereo out), APVTS, state, processBlock chain
   Source/PluginEditor     WebView host; serves the embedded UI; JS <-> C++ events; 30 Hz telemetry (meters, FFT, pitch)
-  Source/dsp/             VocalPrep, PitchEngine (YIN detector + granular shifter), Mutator, Choir, Biquad
+  Source/AutoTune/        Auto-Tune Pro module: DSP (YIN/MPM, PSOLA + Signalsmith Stretch, quantizer, vibrato), Graph (timeline, notes, undo), UI (native Auto + Graph editors) - see docs/AUTOTUNE.md
+  Source/dsp/             VocalPrep, Mutator, Choir, Biquad (PitchEngine.h: shifter used by Metamorph's DSP fallback)
   Source/ai_engine/       Metamorph offline AI: ONNX Runtime loader, voice conversion engine, F0, sibilance splitter
 ml/export_model.py        PyTorch ContentVec + RVC v2 NSF-HiFiGAN model -> ONNX (see docs/METAMORPH.md)
   Tests/DspTests.cpp      offline tests: tuning accuracy, scale quantise, transpose, stability, bypass, CPU, state

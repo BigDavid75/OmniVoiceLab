@@ -14,7 +14,7 @@ export const PRESETS: Record<string, PresetPatch> = {
   },
   'TRAP LEAD | HARD TUNE': {
     prep: { gate: 0.5, deEss: 0.6, air: 0.7, warmth: 0.3 },
-    tune: { speed: 0, flex: 0, vibrato: false, scale: 'Minor', key: 9 },
+    tune: { speed: 0, flex: 0, vibrato: false, scale: 'Natural Minor', key: 9 },
     morph: { model: 'Neon Choirboy', amount: 0.35, transforming: true },
     mutator: { amount: 0.08, mode: 'android' },
     choir: { mix: 0.15, spread: 0.4 },
@@ -33,7 +33,7 @@ export const PRESETS: Record<string, PresetPatch> = {
     choir: { mix: 0.2 },
   },
   'CINEMATIC CHOIR | WIDE': {
-    tune: { speed: 0.6, flex: 0.6, scale: 'Minor', key: 2 },
+    tune: { speed: 0.6, flex: 0.6, scale: 'Natural Minor', key: 2 },
     morph: { model: 'Velvet Alto', amount: 0.6, transforming: true },
     mutator: { on: false },
     choir: { mix: 0.8, spread: 1, depth: 0.85, detune: 0.55, humanize: 0.7 },

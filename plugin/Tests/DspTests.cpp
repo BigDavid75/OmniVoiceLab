@@ -3,6 +3,27 @@
 #include "ai_engine/F0Extractor.h"
 #include "ai_engine/OnnxRuntimeLoader.h"
 #include <cstdio>
+#include "AutoTune/DSP/AutoQuantizer.h"
+#include "AutoTune/DSP/VibratoLFO.h"
+#include "AutoTune/DSP/PitchDetector.h"
+#include <atomic>
+#include <cstdlib>
+#include <new>
+
+// ---- real-time safety probe: counts heap allocations made while `countAllocs` is set on this thread ----
+static thread_local bool countAllocs = false;
+static std::atomic<int> allocCount { 0 };
+void* operator new (std::size_t n)
+{
+    if (countAllocs) allocCount.fetch_add (1);
+    if (void* p = std::malloc (n ? n : 1)) return p;
+    throw std::bad_alloc();
+}
+void* operator new[] (std::size_t n) { return operator new (n); }
+void operator delete (void* p) noexcept { std::free (p); }
+void operator delete[] (void* p) noexcept { std::free (p); }
+void operator delete (void* p, std::size_t) noexcept { std::free (p); }
+void operator delete[] (void* p, std::size_t) noexcept { std::free (p); }
 
 namespace
 {
@@ -36,6 +57,25 @@ double estimatePitch (const std::vector<float>& x, double sr)
     return bestLag > 0 ? sr / bestLag : 0.0;
 }
 
+/** Host transport for Graph Mode tests. */
+struct TestPlayHead : juce::AudioPlayHead
+{
+    juce::int64 samplePos = 0;
+    bool playing = true;
+    juce::Optional<PositionInfo> getPosition() const override
+    {
+        PositionInfo info;
+        info.setIsPlaying (playing);
+        info.setTimeInSamples (samplePos);
+        info.setTimeInSeconds ((double) samplePos / 48000.0);
+        info.setBpm (120.0);
+        info.setPpqPosition ((double) samplePos / 48000.0 * 2.0);
+        return info;
+    }
+};
+TestPlayHead* activePlayHead = nullptr;
+bool measureAllocs = false;
+
 /** Render `seconds` of a harmonic-rich "voice" at hz through the processor; returns mono output. */
 std::vector<float> render (OmniVoiceProcessor& p, double hz, double seconds, double sr = 48000.0, int block = 256, double* maxAbs = nullptr, bool* finite = nullptr)
 {
@@ -56,7 +96,10 @@ std::vector<float> render (OmniVoiceProcessor& p, double hz, double seconds, dou
             buf.setSample (0, i, s);
             buf.setSample (1, i, s);
         }
+        countAllocs = measureAllocs;
         p.processBlock (buf, midi);
+        countAllocs = false;
+        if (activePlayHead) activePlayHead->samplePos += block;
         for (int i = 0; i < block; ++i)
         {
             const float v = 0.5f * (buf.getSample (0, i) + buf.getSample (1, i));
@@ -136,9 +179,18 @@ int main()
             check (finite && peak > 0.01 && peak <= 1.0, mode == 0 ? "Full chain (mutation) output finite, <= 0 dBFS" : mode == 1 ? "Full chain (android) output finite, <= 0 dBFS" : "Full chain (monster) output finite, <= 0 dBFS", peak);
         }
         set (p, "bypass", 1.0f);
-        double peak = 0;
-        render (p, 196.0, 0.5, sr, 512, &peak);
-        check (std::abs (peak - 0.25 * 2.45) < 0.1, "Bypass passes input through (peak)", peak);
+        render (p, 196.0, 0.2, sr, 512);                 // let the 30 ms bypass crossfade finish
+        auto byp = render (p, 196.0, 0.5, sr, 512);
+        double maxErr = 0;
+        double ph = 0;
+        for (size_t i = 0; i < byp.size(); ++i) // the output must be exactly the (phase-restarted) input
+        {
+            ph += 196.0 / sr;
+            float x = 0;
+            for (int h = 1; h <= 6; ++h) x += (float) (std::sin (2 * juce::MathConstants<double>::pi * ph * h) / h);
+            maxErr = std::max (maxErr, (double) std::abs (byp[i] - 0.25f * x));
+        }
+        check (maxErr < 5e-3, "Bypass passes input through (max error)", maxErr);
 
         // CPU: time 10 s of audio at 48 kHz
         set (p, "bypass", 0.0f);
@@ -162,6 +214,242 @@ int main()
         check (ok, "State save/restore round-trip (params + UI state)", ok ? 1 : 0);
     }
 
+
+
+    // ================= Auto-Tune (rebuilt module) =================
+    using namespace omni::at;
+    auto harmonicTone = [] (double hz, double sampleRate, int count) {
+        std::vector<float> x ((size_t) count);
+        double ph = 0;
+        for (auto& v : x)
+        {
+            ph += hz / sampleRate;
+            float s = 0;
+            for (int h = 1; h <= 6; ++h) s += (float) (std::sin (2 * juce::MathConstants<double>::pi * ph * h) / h);
+            v = 0.25f * s;
+        }
+        return x;
+    };
+    {
+        // detector accuracy per Input Type (median of steady-state estimates, in cents)
+        struct Case { InputType t; double hz; const char* name; };
+        for (const auto& c : { Case { InputType::Soprano, 880.0, "Detector Soprano 880 Hz (cents err)" },
+                               Case { InputType::AltoTenor, 220.0, "Detector Alto/Tenor 220 Hz (cents err)" },
+                               Case { InputType::LowMale, 82.41, "Detector Low Male 82.41 Hz (cents err)" },
+                               Case { InputType::Instrument, 1500.0, "Detector Instrument 1500 Hz (cents err)" } })
+        {
+            PitchDetector d;
+            d.prepare (sr);
+            d.setInputType (c.t);
+            std::vector<float> est;
+            for (float v : harmonicTone (c.hz, sr, (int) sr))
+                if (d.push (v) && d.getEstimate().hz > 0) est.push_back (d.getEstimate().hz);
+            std::sort (est.begin(), est.end());
+            const double med = est.empty() ? 0.0 : est[est.size() / 2];
+            const double cents = est.empty() ? 999.0 : 1200.0 * std::log2 (med / c.hz);
+            check (std::abs (cents) < 1.0 && est.size() > 100, c.name, cents);
+        }
+    }
+    {
+        InputRangeAnalyzer a;
+        a.prepare (sr);
+        int r1 = -1, r2 = -1;
+        a.start();
+        for (float v : harmonicTone (523.25, sr, (int) (sr * 3))) if (r1 < 0) r1 = a.push (v);
+        a.start();
+        for (float v : harmonicTone (98.0, sr, (int) (sr * 3))) if (r2 < 0) r2 = a.push (v);
+        check (r1 == (int) InputType::Soprano && r2 == (int) InputType::LowMale, "Auto-Detect: C5 -> Soprano, G2 -> Low Male", r1 * 10 + r2);
+    }
+    {
+        // quantizer behaviours (Retune Speed / Humanize / Flex-Tune / Classic / note states / MIDI)
+        const float dt = 0.0027f;
+        auto run = [&] (QuantizerSettings qs, float input, float seconds) {
+            AutoQuantizer q;
+            AutoQuantizer::Result r;
+            for (float t = 0; t < seconds; t += dt) r = q.process (input, dt, qs);
+            return r;
+        };
+        QuantizerSettings qs;
+        qs.scale = 0;
+        qs.naturalVibrato = false;
+        qs.retuneMs = 100.0f;
+        // Humanize: a sustained A4 that drifts 40 cents sharp after 0.4 s -> the drift is corrected slower
+        auto drift = [&] (float humanize) {
+            QuantizerSettings h = qs;
+            h.humanize = humanize;
+            AutoQuantizer q;
+            AutoQuantizer::Result r;
+            for (float t = 0; t < 0.75f; t += dt) r = q.process (t < 0.4f ? 69.0f : 69.4f, dt, h); // 350 ms after the drift
+            return r.outMidi - 69.0f;
+        };
+        const float fastRes = drift (0.0f), humanRes = drift (1.0f);
+        std::printf ("       humanize drift residual: off %.4f st, on %.4f st\n", fastRes, humanRes);
+        check (fastRes < 0.01f && humanRes > 0.08f, "Humanize: sustained-note drift corrected slower (residual st)", humanRes);
+        qs.humanize = 0.0f;
+        qs.flex = 1.0f;
+        const auto flexed = run (qs, 69.3f, 0.5f);
+        check (std::abs (flexed.outMidi - 69.3f) < 0.01f, "Flex-Tune 100%: 30 cents expression passes", flexed.outMidi);
+        qs.flex = 0.0f;
+        qs.style = Style::Classic;
+        qs.retuneMs = 100.0f;
+        const auto classic = run (qs, 69.5f, 0.025f); // constant-rate slew: 1 st per 100 ms -> 0.25 st in 25 ms
+        check (std::abs ((69.5f - classic.outMidi) - 0.25f) < 0.04f, "Classic: linear slew 1 st / Retune ms (moved st)", 69.5f - classic.outMidi);
+        qs.style = Style::Modern;
+        qs.pitchClassStates[9] = NoteState::Remove;   // A removed
+        const auto removed = run (qs, 69.1f, 0.3f);
+        check (removed.target == 68.0f || removed.target == 70.0f, "Note state Remove: A4 -> G#4/A#4", removed.target);
+        qs.pitchClassStates[9] = NoteState::Bypass;
+        const auto bypassed = run (qs, 69.3f, 0.3f);
+        check (bypassed.bypassed && std::abs (bypassed.outMidi - 69.3f) < 1e-4f, "Note state Bypass: no correction", bypassed.outMidi);
+        qs.pitchClassStates[9] = NoteState::On;
+        std::bitset<128> heldNotes;
+        heldNotes.set (60);
+        qs.midiTarget = true;
+        qs.heldNotes = &heldNotes;
+        const auto midiT = run (qs, 62.2f, 0.3f);
+        check (midiT.target == 60.0f, "MIDI target notes: held C4 pulls D4 to C4", midiT.target);
+    }
+    {
+        VibratoLFO lfo;
+        VibratoLFO::Settings vs { 5.0f, 50.0f, 0.0f, 0.0f, 100.0f, 100.0f };
+        float before = 0, after = 0;
+        for (float t = 0; t < 1.0f; t += 0.001f)
+        {
+            const auto o = lfo.process (t, true, 0.001f, vs);
+            if (t < 0.09f) before = std::max (before, std::abs (o.cents));
+            if (t > 0.3f) after = std::max (after, std::abs (o.cents));
+        }
+        check (before < 0.01f && std::abs (after - 50.0f) < 1.0f, "Vibrato: silent during delay, 50 cents after onset", after);
+    }
+    {
+        // High Quality (Signalsmith Stretch) correction + latency report
+        OmniVoiceProcessor p;
+        isolateTune (p);
+        set (p, "tune_quality", 1.0f);
+        set (p, "tune_speed", 0.0f); set (p, "tune_flex", 0.0f); set (p, "tune_scale", 0.0f); set (p, "tune_vibrato", 0.0f);
+        p.setPlayConfigDetails (2, 2, sr, 256);
+        p.prepareToPlay (sr, 256);
+        const auto out = render (p, 440.0 * std::pow (2.0, 35.0 / 1200.0), 2.5, sr);
+        const double cents = 1200.0 * std::log2 (estimatePitch (out, sr) / 440.0);
+        check (std::abs (cents) < 12.0, "High Quality mode pulls A4+35c to A4 (cents err)", cents);
+        check (p.getLatencySamples() > 1000 && p.getLatencySamples() < 6000, "High Quality reports its latency (samples)", p.getLatencySamples());
+    }
+    {
+        // Throat Length 200% (formant correction on) lowers the spectral envelope, pitch unchanged
+        auto centroid = [&] (const std::vector<float>& y) {
+            juce::dsp::FFT fft (13);
+            std::vector<float> buf (16384, 0.0f);
+            const size_t off = y.size() - 8192;
+            for (int i = 0; i < 8192; ++i) buf[(size_t) i] = y[off + (size_t) i] * (0.5f - 0.5f * std::cos (2 * juce::MathConstants<float>::pi * i / 8191.0f));
+            fft.performFrequencyOnlyForwardTransform (buf.data());
+            double num = 0, den = 0;
+            for (int k = 1; k < 4096; ++k) { num += k * (double) buf[(size_t) k]; den += buf[(size_t) k]; }
+            return num / den * sr / 8192.0;
+        };
+        auto renderThroat = [&] (float throatNorm) {
+            OmniVoiceProcessor p;
+            isolateTune (p);
+            set (p, "tune_scale", 0.0f);
+            set (p, "tune_throat", throatNorm);
+            p.setPlayConfigDetails (2, 2, sr, 256);
+            p.prepareToPlay (sr, 256);
+            return render (p, 220.0, 1.5, sr);
+        };
+        const auto normal = renderThroat (0.5f), longThroat = renderThroat (1.0f);
+        const double ratio = centroid (longThroat) / centroid (normal);
+        const double pitchCents = 1200.0 * std::log2 (estimatePitch (longThroat, sr) / 220.0);
+        check (ratio < 0.85 && std::abs (pitchCents) < 15.0, "Throat 200% lowers formant centroid, keeps pitch (ratio)", ratio);
+    }
+    {
+        // Graph Mode end to end: Track Pitch -> Make Notes -> edit -> Graph playback -> undo -> curve -> recall
+        OmniVoiceProcessor p;
+        isolateTune (p);
+        set (p, "tune_scale", 1.0f); // C major
+        p.setPlayConfigDetails (2, 2, sr, 256);
+        p.prepareToPlay (sr, 256);
+        TestPlayHead ph;
+        p.setPlayHead (&ph);
+        activePlayHead = &ph;
+
+        p.setTrackPitch (true);
+        render (p, 220.0, 1.0, sr);   // A3
+        render (p, 261.63, 1.0, sr);  // C4
+        p.setTrackPitch (false);
+        p.syncAutoTune();
+        auto& g = p.getGraph();
+        const float capA = g.detectedAt ((int) (0.5 / kFrameSeconds)), capC = g.detectedAt ((int) (1.5 / kFrameSeconds));
+        check (std::abs (capA - 57.0f) < 0.1f && std::abs (capC - 60.0f) < 0.1f, "Track Pitch captures the contour at the playhead (A3 midi)", capA);
+
+        const int made = p.makeGraphNotes();
+        bool targetsOk = made == 2 && g.notes().size() == 2 && g.notes()[0].targetMidi == 57.0f && g.notes()[1].targetMidi == 60.0f;
+        check (targetsOk, "Make Notes: 2 notes, targets A3 / C4", made);
+
+        // raise the first note to B3 (undoable) and play it back in Graph Mode
+        const int firstId = g.notes().empty() ? 0 : g.notes()[0].id;
+        omni::at::GraphEdits::perform (p.getGraphUndo(), g, "Move note",
+                                       [firstId] (GraphTimelineData& d) { if (auto* n = d.findNote (firstId)) n->targetMidi = 59.0f; },
+                                       [&p] { p.graphEdited(); });
+        p.syncAutoTune();
+        set (p, "tune_mode", 1.0f);
+        set (p, "tune_graphRetune", 0.0f);
+        auto playSegment = [&] (double hz, double fromSec, double seconds) {
+            ph.samplePos = (juce::int64) (fromSec * sr);
+            return estimatePitch (render (p, hz, seconds, sr), sr);
+        };
+        const double graphHz = playSegment (220.0, 0.0, 0.9);
+        check (std::abs (1200 * std::log2 (graphHz / 246.94)) < 15, "Graph Mode plays the edited note (A3 -> B3, Hz)", graphHz);
+        p.getGraphUndo().undo();
+        p.syncAutoTune();
+        const double undoneHz = playSegment (220.0, 0.0, 0.9);
+        check (std::abs (1200 * std::log2 (undoneHz / 220.0)) < 15, "Undo restores the note (Hz)", undoneHz);
+
+        // a drawn line overrides the note: second note region forced to E4 exactly
+        omni::at::GraphEdits::perform (p.getGraphUndo(), g, "Draw line", [] (GraphTimelineData& d) {
+            PitchCurve c;
+            c.id = d.allocateId();
+            c.isLine = true;
+            c.points = { { (int) (1.0 / kFrameSeconds), 64.0f }, { (int) (2.0 / kFrameSeconds), 64.0f } };
+            d.curves().push_back (c);
+            d.touch();
+        }, [&p] { p.graphEdited(); });
+        p.syncAutoTune();
+        const double curveHz = playSegment (261.63, 1.0, 0.9);
+        check (std::abs (1200 * std::log2 (curveHz / 329.63)) < 15, "Line tool curve forces exact pitch (E4, Hz)", curveHz);
+        // outside any edit Graph Mode leaves the performance untouched
+        const double freeHz = playSegment (440.0 * std::pow (2.0, 35.0 / 1200.0), 3.0, 0.9);
+        check (std::abs (1200 * std::log2 (freeHz / 440.0) - 35.0) < 10, "Graph Mode outside edits: no correction (cents)", 1200 * std::log2 (freeHz / 440.0));
+
+        // project recall
+        juce::MemoryBlock mb;
+        p.getStateInformation (mb);
+        if (auto dump = juce::SystemStats::getEnvironmentVariable ("OMNI_DUMP_STATE", {}); dump.isNotEmpty())
+            juce::File (dump).replaceWithText (mb.toBase64Encoding());
+        OmniVoiceProcessor q;
+        q.setStateInformation (mb.getData(), (int) mb.getSize());
+        q.syncAutoTune();
+        const bool recalled = q.getGraph().notes().size() == 2 && q.getGraph().curves().size() == 1
+                              && std::abs (q.getGraph().detectedAt ((int) (0.5 / kFrameSeconds)) - capA) < 1e-5f
+                              && (int) q.apvts.getRawParameterValue ("tune_mode")->load() == 1;
+        check (recalled, "Graph edits + capture survive get/setStateInformation", recalled ? 1 : 0);
+
+        // real-time safety: no heap allocation inside processBlock (Graph Mode + capture armed, then HQ)
+        p.setTrackPitch (true);
+        render (p, 220.0, 0.5, sr);              // warm-up
+        allocCount.store (0);
+        measureAllocs = true;
+        render (p, 220.0, 1.0, sr);
+        measureAllocs = false;
+        const int llAllocs = allocCount.load();
+        set (p, "tune_quality", 1.0f);
+        render (p, 220.0, 0.5, sr);              // switch + warm-up of the Stretch engine
+        allocCount.store (0);
+        measureAllocs = true;
+        render (p, 220.0, 1.0, sr);
+        measureAllocs = false;
+        check (llAllocs == 0 && allocCount.load() == 0, "processBlock allocates nothing (LL + HQ, Graph, capture)", llAllocs + allocCount.load());
+        activePlayHead = nullptr;
+        p.setPlayHead (nullptr);
+    }
 
     // ================= Metamorph (offline AI pipeline) =================
     {

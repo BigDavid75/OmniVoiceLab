@@ -1,12 +1,12 @@
 import { useRef, useState } from 'react';
 import { usePlugin, DEFAULTS } from '../../state/store';
-import { engine } from '../../audio/host';
+import { engine, isPlugin } from '../../audio/host';
 import { GRID_HIGH, GRID_LOW, NOTE_NAMES, SCALES, SCALE_NAMES, noteName } from '../../audio/pitch';
 import { useCanvas } from '../../hooks/useCanvas';
 import { Knob } from '../ui/Knob';
 import { Toggle } from '../ui/Toggle';
 import { ModuleShell, SectionLabel } from '../ui/ModuleShell';
-import { Wave } from '../ui/Icons';
+import { Expand, Wave } from '../ui/Icons';
 
 const BLUE = '#3AA8FF';
 const CYAN = '#56E1F0';
@@ -197,6 +197,36 @@ export function AutoTuneAdvanced() {
       toolbar={['copy', 'expand', 'sliders']}
       onReset={() => set('tune', { ...DEFAULTS.tune, on: t.on })}
     >
+      <div className="flex items-center gap-1 px-2.5 pt-2">
+        {(['Auto', 'Graph'] as const).map((m) => (
+          <button
+            key={m}
+            type="button"
+            onClick={() => u({ mode: m })}
+            className={`rounded px-1.5 py-0.5 text-[9.5px] font-semibold tracking-wider ${t.mode === m ? 'bg-neon-blue/25 text-white ring-1 ring-neon-blue' : 'text-dim hover:text-ink'}`}
+          >
+            {m.toUpperCase()}
+          </button>
+        ))}
+        <button
+          type="button"
+          onClick={() => u({ quality: t.quality === 'High Quality' ? 'Low Latency' : 'High Quality' })}
+          title="Low Latency (TD-PSOLA) / High Quality (phase vocoder, formant-preserving)"
+          className={`rounded px-1.5 py-0.5 text-[9.5px] font-semibold tracking-wider ${t.quality === 'High Quality' ? 'text-neon-cyan ring-1 ring-neon-cyan/60' : 'text-dim hover:text-ink'}`}
+        >
+          {t.quality === 'High Quality' ? 'HQ' : 'LL'}
+        </button>
+        {isPlugin && engine.openAutoTune && (
+          <button
+            type="button"
+            onClick={() => engine.openAutoTune?.()}
+            title="Open the Auto-Tune Pro editor (Auto Mode + Graph Mode)"
+            className="ml-auto flex items-center gap-1 rounded border border-neon-blue/50 px-1.5 py-0.5 text-[9.5px] font-semibold text-neon-blue hover:bg-neon-blue/15"
+          >
+            <Expand size={10} /> PRO
+          </button>
+        )}
+      </div>
       <SectionLabel>Retune Speed</SectionLabel>
       <div className="flex items-start justify-around px-1 pt-2">
         <Knob label="Speed" value={t.speed} onChange={(speed) => u({ speed })} color={BLUE} size={36} defaultValue={0.2} format={() => (speedMs === 0 ? '0 ms (hard)' : `${speedMs} ms`)} />
@@ -236,7 +266,7 @@ export function AutoTuneAdvanced() {
             >
               {NOTE_NAMES.map((n, i) => (
                 <option key={n} value={i} className="bg-panel">
-                  {n} {t.scale === 'Minor' ? 'Min' : 'Maj'}
+                  {n} {t.scale.includes('Minor') ? 'Min' : 'Maj'}
                 </option>
               ))}
             </select>

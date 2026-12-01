@@ -18,14 +18,14 @@ juce_add_plugin(OmniVoiceLab
     PLUGIN_CODE Omvl
     FORMATS ${OMNI_FORMATS}
     IS_SYNTH FALSE
-    NEEDS_MIDI_INPUT FALSE
+    NEEDS_MIDI_INPUT TRUE # Auto-Tune: MIDI target notes
     NEEDS_MIDI_OUTPUT FALSE
     IS_MIDI_EFFECT FALSE
     EDITOR_WANTS_KEYBOARD_FOCUS TRUE
     NEEDS_WEB_BROWSER TRUE
     NEEDS_WEBVIEW2 TRUE
     VST3_CATEGORIES Fx "Pitch Shift"
-    AU_MAIN_TYPE kAudioUnitType_Effect
+    AU_MAIN_TYPE kAudioUnitType_MusicEffect # effect with MIDI input (Logic: MIDI-controlled effects / sidechain MIDI)
     MICROPHONE_PERMISSION_ENABLED TRUE
     MICROPHONE_PERMISSION_TEXT "OmniVoice Lab processes your microphone input in standalone mode."
     COPY_PLUGIN_AFTER_BUILD FALSE)
@@ -35,7 +35,18 @@ target_sources(OmniVoiceLab PRIVATE
     Source/PluginEditor.cpp
     Source/Params.cpp
     Source/ai_engine/OnnxRuntimeLoader.cpp
-    Source/ai_engine/VoiceConversionEngine.cpp)
+    Source/ai_engine/VoiceConversionEngine.cpp
+    Source/AutoTune/DSP/PitchDetector.cpp
+    Source/AutoTune/DSP/PitchShifterEngine.cpp
+    Source/AutoTune/DSP/AutoQuantizer.cpp
+    Source/AutoTune/DSP/VibratoLFO.cpp
+    Source/AutoTune/DSP/AutoTuneEngine.cpp
+    Source/AutoTune/Graph/GraphTimelineData.cpp
+    Source/AutoTune/UI/CustomLookAndFeel.cpp
+    Source/AutoTune/UI/AutoModeView.cpp
+    Source/AutoTune/UI/GraphEditorComponent.cpp
+    Source/AutoTune/UI/GraphModeView.cpp
+    Source/AutoTune/UI/AutoTuneEditorComponent.cpp)
 
 target_include_directories(OmniVoiceLab PRIVATE Source)
 
@@ -109,6 +120,7 @@ target_link_libraries(OmniVoiceLab
         OmniVoiceUI
         OmniVoiceShared
         onnxruntime_headers
+        signalsmith-stretch
         juce::juce_audio_utils
         juce::juce_dsp
         juce::juce_gui_extra
@@ -127,12 +139,18 @@ if(OMNI_BUILD_TESTS)
     juce_add_console_app(OmniVoiceTests PRODUCT_NAME "OmniVoiceTests")
     # Compiles the processor/DSP directly (no editor, no WebView) so tests run headless.
     target_sources(OmniVoiceTests PRIVATE Tests/DspTests.cpp Source/PluginProcessor.cpp Source/Params.cpp
-        Source/ai_engine/OnnxRuntimeLoader.cpp Source/ai_engine/VoiceConversionEngine.cpp)
+        Source/ai_engine/OnnxRuntimeLoader.cpp Source/ai_engine/VoiceConversionEngine.cpp
+    Source/AutoTune/DSP/PitchDetector.cpp
+    Source/AutoTune/DSP/PitchShifterEngine.cpp
+    Source/AutoTune/DSP/AutoQuantizer.cpp
+    Source/AutoTune/DSP/VibratoLFO.cpp
+    Source/AutoTune/DSP/AutoTuneEngine.cpp
+    Source/AutoTune/Graph/GraphTimelineData.cpp)
     target_include_directories(OmniVoiceTests PRIVATE Source)
     target_compile_definitions(OmniVoiceTests PRIVATE
         OMNI_HEADLESS=1 JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_MODAL_LOOPS_PERMITTED=1
         JucePlugin_Name="OmniVoiceTests" JucePlugin_VersionString="${PROJECT_VERSION}")
-    target_link_libraries(OmniVoiceTests PRIVATE OmniVoiceShared onnxruntime_headers juce::juce_audio_processors juce::juce_audio_formats juce::juce_dsp juce::juce_recommended_config_flags)
+    target_link_libraries(OmniVoiceTests PRIVATE OmniVoiceShared onnxruntime_headers signalsmith-stretch juce::juce_audio_processors juce::juce_audio_formats juce::juce_dsp juce::juce_recommended_config_flags)
     omni_bundle_ort(OmniVoiceTests)
     enable_testing()
     add_test(NAME dsp COMMAND OmniVoiceTests)

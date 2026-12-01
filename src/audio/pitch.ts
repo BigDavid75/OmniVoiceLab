@@ -5,12 +5,14 @@ export const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A',
 export const SCALES: Record<string, number[]> = {
   Chromatic: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
   Major: [0, 2, 4, 5, 7, 9, 11],
-  Minor: [0, 2, 3, 5, 7, 8, 10],
-  'Harm. Minor': [0, 2, 3, 5, 7, 8, 11],
+  'Natural Minor': [0, 2, 3, 5, 7, 8, 10],
+  'Harmonic Minor': [0, 2, 3, 5, 7, 8, 11],
+  'Melodic Minor': [0, 2, 3, 5, 7, 9, 11],
+  Dorian: [0, 2, 3, 5, 7, 9, 10],
+  Mixolydian: [0, 2, 4, 5, 7, 9, 10],
   Pentatonic: [0, 2, 4, 7, 9],
   Blues: [0, 3, 5, 6, 7, 10],
-  Dorian: [0, 2, 3, 5, 7, 9, 10],
-};
+}; // same order as the plug-in's "tune_scale" choices
 export type ScaleName = keyof typeof SCALES;
 export const SCALE_NAMES = Object.keys(SCALES);
 

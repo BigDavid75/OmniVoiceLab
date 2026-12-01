@@ -64,4 +64,6 @@ export interface AudioHost {
   /** Plug-in only: Metamorph capture/inference job and its commands. */
   morphJob?: MorphJob | null;
   morphCommand?(cmd: MorphCommand): void;
+  /** Plug-in only: opens the native Auto-Tune Pro editor (Auto + Graph mode). */
+  openAutoTune?(): void;
 }

@@ -7,6 +7,9 @@
 #include "Telemetry.h"
 #include "dsp/VocalPrep.h"
 #include "dsp/PitchEngine.h"
+#include "AutoTune/DSP/AutoTuneEngine.h"
+#include "AutoTune/Graph/GraphTimelineData.h"
+#include "AutoTune/Graph/UndoableGraphActions.h"
 #include "ai_engine/VoiceConversionEngine.h"
 #include "dsp/Mutator.h"
 #include "dsp/Choir.h"
@@ -29,6 +32,26 @@ public:
         bool auditioning = false;
     };
 
+    //==============================================================================
+    // Auto-Tune (Auto Mode + Graph Mode). All methods: message thread.
+    omni::at::GraphTimelineData& getGraph() noexcept { return graph; }
+    juce::UndoManager& getGraphUndo() noexcept { return graphUndo; }
+    void graphEdited() noexcept { graphDirty.store (true); }   // any thread: re-render on the next sync
+    void syncAutoTune();                                       // drain captures/visualizer, render Graph overrides
+    void setTrackPitch (bool armed);
+    bool isTrackingPitch() const noexcept { return autoTune.trackPitchArmed.load(); }
+    int makeGraphNotes();
+    void clearGraph();
+    void startAutoDetect() noexcept { autoTune.requestAutoDetect(); }
+    bool isAutoDetecting() const noexcept { return autoTune.isAutoDetecting(); }
+    void toggleAB() { abState.toggle (apvts); }
+    bool isABStateB() const noexcept { return abState.isB(); }
+    omni::at::KeyboardState& getKeyboard() noexcept { return keyboard; }
+    const omni::at::TimelineTracker& getTimeline() const noexcept { return autoTune.tracker; }
+    float getCentsDeviation() const noexcept { return autoTune.lastCents.load(); }
+    const std::vector<omni::at::VisPoint>& getVisHistory() const noexcept { return visHistory; }
+    int getAutoTuneLatency() const noexcept { return reportedLatency; }
+
     void startCapture();               // Idle/Ready/Error -> Capturing
     void stopCaptureAndProcess();      // Capturing -> Processing (launches startAIInference)
     void cancelInference();            // Processing -> Idle
@@ -50,7 +73,7 @@ public:
     bool hasEditor() const override { return true; }
 
     const juce::String getName() const override { return JucePlugin_Name; }
-    bool acceptsMidi() const override { return false; }
+    bool acceptsMidi() const override { return true; } // Auto-Tune MIDI target notes
     bool producesMidi() const override { return false; }
     bool isMidiEffect() const override { return false; }
     double getTailLengthSeconds() const override { return 0.1; }
@@ -119,7 +142,23 @@ private:
     static bool b (const std::atomic<float>* a) noexcept { return a->load (std::memory_order_relaxed) > 0.5f; }
 
     omni::VocalPrep prep;
-    omni::PitchEngine pitch;
+    // ---- Auto-Tune module (declaration order matters: the engine references the members above it) ----
+    omni::at::AutoTuneParameters atParams;
+    omni::at::KeyboardState keyboard;
+    omni::at::GraphRenderBuffer graphBuffer;
+    omni::at::GraphTimelineData graph;
+    juce::UndoManager graphUndo { 4000000, 200 };
+    omni::at::ABState abState;
+    omni::at::AutoTuneEngine autoTune { atParams, keyboard, graphBuffer };
+    std::atomic<bool> graphDirty { true };
+    int reportedLatency = -1;
+    std::vector<omni::at::VisPoint> visHistory;
+    struct AutoTuneController : juce::Timer
+    {
+        explicit AutoTuneController (OmniVoiceProcessor& o) : owner (o) {}
+        void timerCallback() override { owner.syncAutoTune(); }
+        OmniVoiceProcessor& owner;
+    } autoTuneController { *this };
     void startAIInference();
     void finishInference (juce::Result result, juce::File file, std::vector<float> rendered, juce::String engineDescription);
     juce::File createOutputFile() const;
