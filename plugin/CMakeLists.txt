@@ -51,40 +51,105 @@ target_sources(OmniVoiceLab PRIVATE
 target_include_directories(OmniVoiceLab PRIVATE Source)
 
 # ---- ONNX Runtime (Metamorph AI engine) ----
-# The prebuilt ORT release for this platform is downloaded at configure time. The plug-in compiles against
-# its headers and loads the shared library at runtime (see ai_engine/OnnxRuntimeLoader.h); the library is
-# copied into every plug-in bundle after the build. Override with -DOMNI_ORT_ROOT=/path/to/onnxruntime.
-set(OMNI_ORT_VERSION 1.20.1)
-if(NOT OMNI_ORT_ROOT)
-    if(APPLE)
-        set(_ort_pkg "onnxruntime-osx-universal2-${OMNI_ORT_VERSION}.tgz")
-    elseif(WIN32)
-        set(_ort_pkg "onnxruntime-win-x64-${OMNI_ORT_VERSION}.zip")
-    elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "aarch64|arm64")
-        set(_ort_pkg "onnxruntime-linux-aarch64-${OMNI_ORT_VERSION}.tgz")
-    else()
-        set(_ort_pkg "onnxruntime-linux-x64-${OMNI_ORT_VERSION}.tgz")
-    endif()
-    FetchContent_Declare(onnxruntime_pkg
-        URL "https://github.com/microsoft/onnxruntime/releases/download/v${OMNI_ORT_VERSION}/${_ort_pkg}"
-        DOWNLOAD_EXTRACT_TIMESTAMP TRUE)
-    FetchContent_MakeAvailable(onnxruntime_pkg)
-    set(OMNI_ORT_ROOT "${onnxruntime_pkg_SOURCE_DIR}")
-endif()
-
-add_library(onnxruntime_headers INTERFACE)
-target_include_directories(onnxruntime_headers SYSTEM INTERFACE "${OMNI_ORT_ROOT}/include")
+# The plug-in compiles against the ORT headers and loads the shared library at runtime
+# (see ai_engine/OnnxRuntimeLoader.h); the library is copied into every plug-in bundle after the build.
+#
+#  * Default: Microsoft's official NuGet package Microsoft.ML.OnnxRuntime (immutable once published).
+#    The GitHub release archives previously used here started returning 404, so they are not used.
+#    Headers and per-platform runtimes are located by searching the package, not by fixed paths.
+#  * Offline / custom: -DOMNI_ORT_ROOT=/path/to/onnxruntime (a GitHub-style package: include/ + lib/).
+set(OMNI_ORT_VERSION 1.20.1 CACHE STRING "ONNX Runtime version (NuGet: Microsoft.ML.OnnxRuntime)")
+set(OMNI_ORT_NUGET_URL "https://www.nuget.org/api/v2/package/Microsoft.ML.OnnxRuntime/${OMNI_ORT_VERSION}"
+    CACHE STRING "Where to download the Microsoft.ML.OnnxRuntime .nupkg (a mirror or file:// URL also works)")
 
 if(APPLE)
-    file(GLOB OMNI_ORT_RUNTIME "${OMNI_ORT_ROOT}/lib/libonnxruntime.${OMNI_ORT_VERSION}.dylib")
     set(_ort_dest_name "libonnxruntime.dylib")
 elseif(WIN32)
-    set(OMNI_ORT_RUNTIME "${OMNI_ORT_ROOT}/lib/onnxruntime.dll")
     set(_ort_dest_name "onnxruntime.dll")
 else()
-    file(GLOB OMNI_ORT_RUNTIME "${OMNI_ORT_ROOT}/lib/libonnxruntime.so.${OMNI_ORT_VERSION}")
     set(_ort_dest_name "libonnxruntime.so.1")
 endif()
+
+if(OMNI_ORT_ROOT)
+    set(OMNI_ORT_INCLUDE_DIR "${OMNI_ORT_ROOT}/include")
+    if(APPLE)
+        file(GLOB OMNI_ORT_RUNTIME "${OMNI_ORT_ROOT}/lib/libonnxruntime.*.dylib")
+    elseif(WIN32)
+        set(OMNI_ORT_RUNTIME "${OMNI_ORT_ROOT}/lib/onnxruntime.dll")
+    else()
+        file(GLOB OMNI_ORT_RUNTIME "${OMNI_ORT_ROOT}/lib/libonnxruntime.so.*.*")
+    endif()
+else()
+    set(_ort_dir "${CMAKE_BINARY_DIR}/_deps/onnxruntime-nuget-${OMNI_ORT_VERSION}")
+    if(NOT EXISTS "${_ort_dir}/.extracted")
+        set(_ort_pkg "${_ort_dir}.nupkg")
+        message(STATUS "Downloading ONNX Runtime ${OMNI_ORT_VERSION} (NuGet)")
+        file(DOWNLOAD "${OMNI_ORT_NUGET_URL}" "${_ort_pkg}"
+             STATUS _ort_status TLS_VERIFY ON)
+        list(GET _ort_status 0 _ort_code)
+        if(NOT _ort_code EQUAL 0)
+            list(GET _ort_status 1 _ort_msg)
+            message(FATAL_ERROR "ONNX Runtime download failed (${_ort_msg}). Pass -DOMNI_ORT_ROOT=<local onnxruntime> to build offline.")
+        endif()
+        file(ARCHIVE_EXTRACT INPUT "${_ort_pkg}" DESTINATION "${_ort_dir}") # .nupkg is a zip; detected by content
+        file(REMOVE "${_ort_pkg}")
+        file(TOUCH "${_ort_dir}/.extracted")
+    endif()
+
+    file(GLOB_RECURSE _ort_headers "${_ort_dir}/*/onnxruntime_cxx_api.h")
+    if(NOT _ort_headers)
+        message(FATAL_ERROR "onnxruntime_cxx_api.h not found in the ONNX Runtime NuGet package (${_ort_dir})")
+    endif()
+    list(GET _ort_headers 0 _ort_header)
+    get_filename_component(OMNI_ORT_INCLUDE_DIR "${_ort_header}" DIRECTORY)
+
+    # find the core runtime library for a NuGet runtime identifier (skips the providers_shared helper)
+    function(_omni_find_ort_lib rid out)
+        file(GLOB _cands "${_ort_dir}/runtimes/${rid}/native/*")
+        set(_found "")
+        foreach(_c ${_cands})
+            get_filename_component(_n "${_c}" NAME)
+            if(_n MATCHES "^(lib)?onnxruntime\\.(dll|so|dylib)(\\.[0-9.]+)?$")
+                set(_found "${_c}")
+            endif()
+        endforeach()
+        set(${out} "${_found}" PARENT_SCOPE)
+    endfunction()
+
+    if(APPLE)
+        _omni_find_ort_lib(osx-arm64 _ort_arm)
+        _omni_find_ort_lib(osx-x64 _ort_x64)
+        set(OMNI_ORT_RUNTIME "${_ort_dir}/libonnxruntime-universal.dylib")
+        if(_ort_arm AND _ort_x64)
+            if(NOT EXISTS "${OMNI_ORT_RUNTIME}")
+                execute_process(COMMAND lipo -create "${_ort_arm}" "${_ort_x64}" -output "${OMNI_ORT_RUNTIME}" RESULT_VARIABLE _lipo)
+                if(NOT _lipo EQUAL 0)
+                    message(FATAL_ERROR "lipo failed to build a universal libonnxruntime.dylib")
+                endif()
+            endif()
+        elseif(_ort_arm OR _ort_x64)
+            set(OMNI_ORT_RUNTIME "${_ort_arm}${_ort_x64}")
+            message(WARNING "Only one macOS ONNX Runtime slice found; Metamorph AI will use the DSP fallback on the other architecture")
+        else()
+            set(OMNI_ORT_RUNTIME "")
+        endif()
+    elseif(WIN32)
+        _omni_find_ort_lib(win-x64 OMNI_ORT_RUNTIME)
+    elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "aarch64|arm64")
+        _omni_find_ort_lib(linux-arm64 OMNI_ORT_RUNTIME)
+    else()
+        _omni_find_ort_lib(linux-x64 OMNI_ORT_RUNTIME)
+    endif()
+endif()
+
+if(NOT OMNI_ORT_RUNTIME OR NOT EXISTS "${OMNI_ORT_RUNTIME}")
+    message(FATAL_ERROR "ONNX Runtime shared library for this platform not found (looked for it from ${OMNI_ORT_VERSION})")
+endif()
+message(STATUS "ONNX Runtime headers: ${OMNI_ORT_INCLUDE_DIR}")
+message(STATUS "ONNX Runtime library: ${OMNI_ORT_RUNTIME}")
+
+add_library(onnxruntime_headers INTERFACE)
+target_include_directories(onnxruntime_headers SYSTEM INTERFACE "${OMNI_ORT_INCLUDE_DIR}")
 
 # Copy the runtime next to each built format's binary (macOS: <bundle>/Contents/Frameworks).
 function(omni_bundle_ort format_target)
