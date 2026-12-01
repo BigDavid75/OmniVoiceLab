@@ -19,7 +19,7 @@ jobs:
       matrix:
         include:
           - name: macOS (AU, VST3, Standalone - Universal)
-            os: macos-14
+            os: macos-15
             artifact: OmniVoiceLab-macOS
           - name: Windows (VST3, Standalone - x64)
             os: windows-2022
