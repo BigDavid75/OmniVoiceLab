@@ -62,7 +62,7 @@ function PresetMenu() {
   );
 }
 
-export function Header() {
+export function Header({ onSignature }: { onSignature?: () => void }) {
   const bypass = usePlugin((s) => s.bypass);
   const output = usePlugin((s) => s.output);
   const input = usePlugin((s) => s.input);
@@ -81,6 +81,16 @@ export function Header() {
 
       <div className="flex items-center gap-4">
         <PresetMenu />
+        {onSignature && (
+          <button
+            type="button"
+            onClick={onSignature}
+            title="Artist Signature Engine: build a vocal chain from a description or reference"
+            className="h-7 rounded border border-[#F5C43A]/60 bg-[#F5C43A]/10 px-3 text-[11px] font-semibold tracking-wider text-[#F5C43A] transition-colors hover:bg-[#F5C43A]/20"
+          >
+            ✦ SIGNATURE
+          </button>
+        )}
         <button
           type="button"
           aria-pressed={bypass}

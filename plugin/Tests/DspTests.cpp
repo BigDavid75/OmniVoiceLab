@@ -6,6 +6,8 @@
 #include "AutoTune/DSP/AutoQuantizer.h"
 #include "AutoTune/DSP/VibratoLFO.h"
 #include "AutoTune/DSP/PitchDetector.h"
+#include "Signature/SignatureSession.h"
+#include "SharedData.h"
 #include <atomic>
 #include <cstdlib>
 #include <new>
@@ -110,6 +112,87 @@ std::vector<float> render (OmniVoiceProcessor& p, double hz, double seconds, dou
     }
     if (maxAbs) *maxAbs = peak;
     if (finite) *finite = ok;
+    return out;
+}
+
+
+/** Synthetic sung phrase: a melody in A minor with vowel-like spectral tilt, sibilant bursts, breath noise,
+    slight pitch drift (so tuning has work to do) and optional room tail / noise / clipping. */
+juce::AudioBuffer<float> makeVocal (double sr, double seconds, float baseMidi, float tiltDb, float noiseDb, float gain, bool clip, float drift = 0.25f, int seed = 3, bool sibilants = true)
+{
+    const int n = (int) (sr * seconds);
+    juce::AudioBuffer<float> b (2, n);
+    juce::Random rng (seed);
+    static constexpr int melody[] = { 0, 3, 5, 7, 5, 3, 0, -2, 0, 3, 7, 5 }; // A C D E D C A G A C E D
+    const double noteLen = 0.5;
+    double ph = 0;
+    float hp = 0, prev = 0;
+    for (int i = 0; i < n; ++i)
+    {
+        const double t = i / sr;
+        const int k = (int) (t / noteLen);
+        const double inNote = t - k * noteLen;
+        const float midi = baseMidi + (float) melody[k % 12] + drift * (float) std::sin (k * 1.7) + 0.08f * (float) std::sin (2 * juce::MathConstants<double>::pi * 5.3 * t);
+        const double hz = 440.0 * std::pow (2.0, (midi - 69.0) / 12.0);
+        ph += hz / sr;
+        float v = 0;
+        for (int h = 1; h <= 160; ++h) // full-band harmonic series (up to ~0.45 fs)
+        {
+            const double f = hz * h;
+            if (f > sr * 0.45) break;
+            // ~-6 dB/oct source above 500 Hz (speech-like long-term spectrum) plus the requested tilt
+            const float amp = (float) std::pow (10.0, (tiltDb * std::log2 (f / 500.0)) / 20.0) / std::sqrt ((float) h) / (f > 500.0 ? (float) std::sqrt (f / 500.0) : 1.0f);
+            v += amp * (float) std::sin (2 * juce::MathConstants<double>::pi * ph * h);
+        }
+        const bool gap = inNote > 0.44;                       // short breath gap between notes
+        const float env = gap ? 0.0f : (float) juce::jmin (1.0, inNote / 0.03);
+        float x = 0.18f * v * env;
+        if (sibilants && k % 3 == 0 && inNote < 0.06)         // sibilant consonant at some note starts
+        {
+            const float w = rng.nextFloat() * 2 - 1;
+            hp = 0.6f * (hp + w - prev);                        // crude high-pass
+            prev = w;
+            x = 0.12f * hp;
+        }
+        x += std::pow (10.0f, noiseDb / 20.0f) * (rng.nextFloat() * 2 - 1);
+        x *= gain;
+        if (clip) x = juce::jlimit (-1.0f, 1.0f, x);
+        b.setSample (0, i, x);
+        b.setSample (1, i, x);
+    }
+    return b;
+}
+
+double bufferDifference (const juce::AudioBuffer<float>& a, const juce::AudioBuffer<float>& b)
+{
+    const int n = juce::jmin (a.getNumSamples(), b.getNumSamples());
+    double num = 0, den = 0;
+    for (int c = 0; c < 2; ++c)
+        for (int i = 0; i < n; ++i)
+        {
+            const double d = a.getSample (c, i) - b.getSample (c, i);
+            num += d * d;
+            den += (double) a.getSample (c, i) * a.getSample (c, i);
+        }
+    return std::sqrt (num / juce::jmax (1e-12, den)); // relative RMS difference
+}
+
+/** Renders `src` through a live (plugin-role) processor in 512-sample blocks. */
+juce::AudioBuffer<float> processLive (OmniVoiceProcessor& p, const juce::AudioBuffer<float>& src)
+{
+    juce::AudioBuffer<float> out (2, src.getNumSamples()), blk (2, 512);
+    juce::MidiBuffer midi;
+    for (int pos = 0; pos < src.getNumSamples(); pos += 512)
+    {
+        const int n = juce::jmin (512, src.getNumSamples() - pos);
+        blk.clear();
+        for (int c = 0; c < 2; ++c) blk.copyFrom (c, 0, src, c, pos, n);
+        juce::AudioBuffer<float> view (blk.getArrayOfWritePointers(), 2, n);
+        countAllocs = measureAllocs;
+        p.processBlock (view, midi);
+        countAllocs = false;
+        for (int c = 0; c < 2; ++c) out.copyFrom (c, pos, view, c, 0, n);
+    }
     return out;
 }
 
@@ -450,6 +533,304 @@ int main()
         check (llAllocs == 0 && allocCount.load() == 0, "processBlock allocates nothing (LL + HQ, Graph, capture)", llAllocs + allocCount.load());
         activePlayHead = nullptr;
         p.setPlayHead (nullptr);
+    }
+
+
+    // ================= Artist Signature Engine =================
+    {
+        using namespace omni::sig;
+        std::printf ("\n-- Artist Signature Engine --\n");
+        const auto male = makeVocal (sr, 6.0, 45.0f, 1.0f, -70.0f, 0.8f, false);             // low male, open/bright
+        const auto female = makeVocal (sr, 6.0, 64.0f, -4.0f, -72.0f, 0.8f, false, 0.25f, 7); // high female, darker
+        const auto rough = makeVocal (sr, 6.0, 52.0f, -2.0f, -30.0f, 5.0f, true, 0.4f, 11);   // noisy + clipped
+
+        // ---- Vocal Analysis Engine: measured, not assumed ----
+        {
+            juce::AudioBuffer<float> sine (1, (int) sr * 3);
+            for (int i = 0; i < sine.getNumSamples(); ++i) sine.setSample (0, i, 0.1f * (float) std::sin (2 * juce::MathConstants<double>::pi * 1000.0 * i / sr));
+            const float lufs = VocalAnalyzer::integratedLoudness (sine, sr);
+            check (std::abs (lufs - (-23.01f)) < 0.3f, "Analysis: BS.1770 loudness of a -20 dBFS 1 kHz sine (LUFS)", lufs);
+        }
+        const auto am = VocalAnalyzer::analyse (male, sr), af = VocalAnalyzer::analyse (female, sr), ar = VocalAnalyzer::analyse (rough, sr);
+        const float expMale = 440.0f * std::pow (2.0f, (45.0f + 3.0f - 69.0f) / 12.0f); // median of the melody ~ base + 3 st
+        check (am.pitchValid && std::abs (am.f0MedianHz / expMale - 1.0f) < 0.08f, "Analysis: male F0 median (Hz)", am.f0MedianHz);
+        check (af.pitchValid && af.f0MedianHz > am.f0MedianHz * 2.5f, "Analysis: female register above male (Hz)", af.f0MedianHz);
+        const bool keyOk = (am.keyRoot == 9 && am.keyMinor) || (am.keyRoot == 0 && ! am.keyMinor);
+        check (keyOk, "Analysis: key of an A-minor melody (A minor / relative C major)", am.keyRoot * 10 + (am.keyMinor ? 1 : 0));
+        std::printf ("       SNR clean %.1f dB, rough %.1f dB\n", am.snrDb, ar.snrDb);
+        std::printf ("       quality: clean %d [%s] | rough %d [%s]\n", am.qualityScore, am.issues.joinIntoString ("; ").toRawUTF8(),
+                     ar.qualityScore, ar.issues.joinIntoString ("; ").toRawUTF8());
+        check (ar.clippedRuns > 0 && ar.snrDb < am.snrDb - 15.0f && ar.qualityScore < am.qualityScore,
+               "Analysis: noisy/clipped take flagged (quality score)", ar.qualityScore);
+        const auto brightNoSib = makeVocal (sr, 6.0, 45.0f, 1.0f, -70.0f, 1.0f, false, 0.25f, 3, false);
+        const auto darkNoSib = makeVocal (sr, 6.0, 45.0f, -5.0f, -70.0f, 1.0f, false, 0.25f, 3, false);
+        const auto abr = VocalAnalyzer::analyse (brightNoSib, sr), adm = VocalAnalyzer::analyse (darkNoSib, sr);
+        check (abr.tiltDbPerOct > adm.tiltDbPerOct + 4.0f, "Analysis: bright vs dark take of the same singer -> spectral tilt (dB/oct)", abr.tiltDbPerOct - adm.tiltDbPerOct);
+        check (am.sibilanceFraction > 0.01f, "Analysis: sibilance detected (% of time)", am.sibilanceFraction * 100.0f);
+        {
+            juce::AudioBuffer<float> inv (male);
+            inv.applyGain (1, 0, inv.getNumSamples(), -1.0f);
+            check (VocalAnalyzer::analyse (inv, sr).correlation < -0.95f, "Analysis: polarity-inverted stereo -> correlation -1", VocalAnalyzer::analyse (inv, sr).correlation);
+        }
+
+        // ---- Artist reference intelligence ----
+        ProfileLibrary lib;
+        lib.loadBuiltIn (juce::String::fromUTF8 (SharedData::signature_profiles_json, SharedData::signature_profiles_jsonSize));
+        Interpreter interp (lib);
+        const auto ts = interp.interpret ("Make my vocals sound like Travis Scott.");
+        const auto tsT = interp.buildTarget (ts);
+        const bool tsOk = ! ts.references.empty() && ts.references[0].id == "travis-scott" && tsT.get ("layers.dbl") > 0.3f
+                          && tsT.delayDiv == "1/4D" && tsT.characteristics.contains ("Melodic trap vocal production");
+        check (tsOk, "Interpreter: 'sound like Travis Scott' -> melodic-trap production profile", tsOk ? 1 : 0);
+        const auto be = interp.buildTarget (interp.interpret ("give me a billie eilish vibe"));
+        check (be.get ("space.reverb") < tsT.get ("space.reverb") - 0.2f && be.get ("tuning.amount") < tsT.get ("tuning.amount") - 0.4f,
+               "Interpreter: different artists -> different chains (reverb/tuning differ)", tsT.get ("tuning.amount") - be.get ("tuning.amount"));
+        const auto unk = interp.interpret ("make me sound like Zorblax Quintet but wider");
+        check (unk.unknownReferences.contains ("zorblax quintet") && unk.references.empty() && ! unk.descriptors.empty(),
+               "Interpreter: unknown artist reported, not guessed", unk.unknownReferences.size());
+        const auto rnb = interp.interpret ("Give me a polished contemporary R&B vocal");
+        check (! rnb.references.empty() && rnb.references[0].id == "modern-rnb" && ! rnb.descriptors.empty(), "Interpreter: 'polished contemporary R&B'", (int) rnb.descriptors.size());
+        const auto bg = interp.interpret ("Make the background vocals darker");
+        check (! bg.descriptors.empty() && bg.descriptors[0].scope == "layers", "Interpreter: scope 'background vocals'", (int) bg.descriptors.size());
+        check (interp.interpret ("make me sound exactly like travis scott").cloneRequest, "Interpreter: clone request detected (identity preserved)", 1);
+
+        // ---- analysis drives the chain ----
+        {
+            ChainGenerator::Context ctx;
+            const auto cm = ChainGenerator::generate (tsT, abr, nullptr, ctx), cf = ChainGenerator::generate (tsT, af, nullptr, ctx),
+                       cd = ChainGenerator::generate (tsT, adm, nullptr, ctx);
+            const float hpfM = omni::sig::Map::hpfHz (cm.params.at ("sig_eqHpf")), hpfF = omni::sig::Map::hpfHz (cf.params.at ("sig_eqHpf"));
+            const float airM = omni::sig::Map::bipolarDb (cm.params.at ("sig_eqAir")), airD = omni::sig::Map::bipolarDb (cd.params.at ("sig_eqAir"));
+            std::printf ("       air EQ: bright take %+.1f dB, dark take %+.1f dB (measured air %.1f / %.1f dB)\n", airM, airD, abr.bandDb[6], adm.bandDb[6]);
+            check (hpfF > hpfM + 15.0f, "Generator: higher voice -> higher high-pass (Hz)", hpfF - hpfM);
+            check (airD > airM + 2.0f, "Generator: darker take -> more air lift for the same style (dB)", airD - airM);
+        }
+
+        // ---- full session workflow on the live plug-in ----
+        OmniVoiceProcessor p;
+        p.setPlayConfigDetails (2, 2, sr, 512);
+        p.prepareToPlay (sr, 512);
+        auto& ses = p.getSignatureSession();
+        ses.setSource (male, sr, "male test take");
+        ses.request ("Make my vocals sound like Travis Scott", false);
+
+        // DAW keeps playing while the engine works off-thread: no allocations, blocks well within budget
+        double worstMs = 0;
+        std::vector<double> blockMs;
+        int blocks = 0;
+        allocCount.store (0);
+        measureAllocs = true;
+        {
+            juce::AudioBuffer<float> blk (2, 512);
+            juce::MidiBuffer midi;
+            for (int i = 0; ses.isBusy() && i < 20000; ++i)
+            {
+                for (int c = 0; c < 2; ++c) blk.copyFrom (c, 0, male, c, (i * 512) % (male.getNumSamples() - 512), 512);
+                const auto t0 = juce::Time::getMillisecondCounterHiRes();
+                countAllocs = true;
+                p.processBlock (blk, midi);
+                countAllocs = false;
+                const double dt = juce::Time::getMillisecondCounterHiRes() - t0;
+                if (i >= 4) { worstMs = std::max (worstMs, dt); blockMs.push_back (dt); } // first blocks warm caches
+                ++blocks;
+                juce::MessageManager::getInstance()->runDispatchLoopUntil (1);
+            }
+        }
+        measureAllocs = false;
+        ses.waitForJob (120000);
+        std::sort (blockMs.begin(), blockMs.end());
+        const double medMs = blockMs.empty() ? 0 : blockMs[blockMs.size() / 2], p99 = blockMs.empty() ? 0 : blockMs[(size_t) (blockMs.size() * 0.99)];
+        std::printf ("       %d blocks while the job ran: median %.3f ms, p99 %.3f ms, worst %.3f ms (budget %.2f ms), allocations %d\n",
+                     blocks, medMs, p99, worstMs, 512.0 / sr * 1000.0, allocCount.load());
+        check (blocks > 20 && p99 < 512.0 / sr * 1000.0 * 0.5 && allocCount.load() == 0,
+               "Playback during AI job: no allocations, p99 block time (ms)", p99);
+
+        const auto& its = ses.getIterations();
+        const auto& prop = ses.getProposal();
+        check (ses.hasPendingProposal() && ! its.empty(), "Session: render -> evaluate -> refine produced iterations", (int) its.size());
+        std::printf ("       iterations:");
+        for (const auto& it : its)
+        {
+            std::printf (" [%.1f LUFS, peak %.1f:", it.analysis.integratedLufs, it.analysis.samplePeakDb);
+            for (const auto& is : it.issues) std::printf (" %s;", is.name.toRawUTF8());
+            std::printf ("]");
+        }
+        std::printf ("\n");
+        const bool realModules = prop.params.at ("sig_dblOn") > 0.5f && prop.params.at ("sig_dlyOn") > 0.5f && prop.params.at ("sig_verbOn") > 0.5f
+                                 && prop.params.at ("sig_compOn") > 0.5f && prop.params.at ("sig_satOn") > 0.5f && prop.params.at ("sig_atmOn") > 0.5f;
+        check (realModules, "Chain: functional modules selected (EQ, comp, sat, doubles, atmos, delay, reverb)", realModules ? 1 : 0);
+        {
+            const auto& last = its.back();
+            const float target = prop.loudnessTarget;
+            const bool loudOk = std::abs (last.analysis.integratedLufs - target) < 1.5f || last.analysis.samplePeakDb > -1.6f;
+            check (loudOk && last.analysis.samplePeakDb <= -0.9f && last.analysis.clippedRuns == 0,
+                   "Refiner: final render near loudness target without clipping (LUFS)", last.analysis.integratedLufs);
+            check (bufferDifference (*ses.getIterations().back().audio, male) > 0.3, "Processed audio genuinely differs from the original (rel. diff)",
+                   bufferDifference (*ses.getIterations().back().audio, male));
+        }
+
+        // apply (transactional, confirmation for a customised rack)
+        if (auto* prm = p.apvts.getParameter ("prep_air")) prm->setValueNotifyingHost (0.9f); // a "custom" rack
+        const auto r1 = ses.apply (false);
+        const auto r2 = ses.apply (true);
+        bool applied = true;
+        for (const auto& [id, v] : prop.params)
+            if (std::abs (p.apvts.getRawParameterValue (id)->load() - v) > 1e-3f) { applied = false; std::printf ("       mismatch %s\n", id.toRawUTF8()); break; }
+        check (r1 == SignatureSession::ApplyResult::NeedsConfirmation && r2 == SignatureSession::ApplyResult::Applied && applied
+               && p.getSignatureOrder() == prop.order, "Apply: asks before replacing a custom rack, then sets every parameter", applied ? 1 : 0);
+
+        // live processing with the applied chain matches the engine's own render
+        {
+            juce::AudioBuffer<float> warm (male);
+            processLive (p, warm);
+            const auto live = processLive (p, male);
+            const float lufsLive = VocalAnalyzer::integratedLoudness (live, sr);
+            const float lufsIter = VocalAnalyzer::integratedLoudness (*its.back().audio, sr);
+            check (std::abs (lufsLive - lufsIter) < 1.5f, "Parameters reach the native DSP: live = rendered loudness (LU diff)", lufsLive - lufsIter);
+        }
+
+        // processing order affects the sound
+        {
+            Params params = ses.captureLive();
+            params["sig_satDrive"] = 0.8f;
+            const auto a = OfflineRenderer::render (male, sr, params, "eq,comp,sat", 120.0, {}, 0.0f);
+            const auto b = OfflineRenderer::render (male, sr, params, "sat,comp,eq", 120.0, {}, 0.0f);
+            check (bufferDifference (*a.audio, *b.audio) > 0.05, "Insert order changes the result (rel. diff)", bufferDifference (*a.audio, *b.audio));
+        }
+
+        // layers are independently controllable
+        {
+            Params params = ses.captureLive();
+            const auto base = OfflineRenderer::render (male, sr, params, "eq,comp,sat", 120.0, {}, 0.0f);
+            Params muted = params;
+            muted["sig_dblMute"] = 1.0f;
+            const auto noDbl = OfflineRenderer::render (male, sr, muted, "eq,comp,sat", 120.0, {}, 0.0f);
+            Params solo = params;
+            solo["sig_dblSolo"] = 1.0f;
+            const auto soloDbl = OfflineRenderer::render (male, sr, solo, "eq,comp,sat", 120.0, {}, 0.0f);
+            const double dMute = bufferDifference (*base.audio, *noDbl.audio), dSolo = bufferDifference (*base.audio, *soloDbl.audio);
+            check (dMute > 0.05 && dSolo > dMute, "Layers: mute and solo of the Double change the mix (rel. diff)", dMute);
+        }
+
+        // follow-up instructions modify the current chain (and nothing else)
+        auto followUp = [&] (const juce::String& text) {
+            const auto before = ses.captureLive();
+            ses.request (text, true);
+            ses.waitForJob (120000);
+            ses.apply (true);
+            return std::make_pair (before, ses.captureLive());
+        };
+        {
+            auto [b, a] = followUp ("Make it wider");
+            check (a.at ("sig_width") > b.at ("sig_width") + 0.05f && std::abs (a.at ("sig_eqAir") - b.at ("sig_eqAir")) < 1e-4f && std::abs (a.at ("tune_speed") - b.at ("tune_speed")) < 1e-4f,
+                   "Follow-up 'make it wider': width up, EQ/tuning untouched", a.at ("sig_width") - b.at ("sig_width"));
+        }
+        {
+            auto [b, a] = followUp ("Reduce the reverb");
+            check (a.at ("sig_leadVerb") < b.at ("sig_leadVerb") && std::abs (a.at ("sig_width") - b.at ("sig_width")) < 1e-4f, "Follow-up 'reduce the reverb': sends down, width kept", b.at ("sig_leadVerb") - a.at ("sig_leadVerb"));
+        }
+        {
+            auto [b, a] = followUp ("Give me more tuning");
+            check (a.at ("tune_speed") < b.at ("tune_speed") || b.at ("tune_speed") < 0.01f, "Follow-up 'more tuning': faster retune", b.at ("tune_speed") - a.at ("tune_speed"));
+        }
+        {
+            auto [b, a] = followUp ("Make the background vocals darker");
+            check (a.at ("sig_dblTone") < b.at ("sig_dblTone") && std::abs (a.at ("sig_eqAir") - b.at ("sig_eqAir")) < 1e-4f && std::abs (a.at ("sig_leadTone") - b.at ("sig_leadTone")) < 1e-4f,
+                   "Follow-up 'background vocals darker': layer tone only", b.at ("sig_dblTone") - a.at ("sig_dblTone"));
+        }
+        {
+            auto [b, a] = followUp ("Make the lead vocal drier");
+            check (a.at ("sig_leadVerb") < b.at ("sig_leadVerb") && std::abs (a.at ("sig_dblVerb") - b.at ("sig_dblVerb")) < 1e-4f, "Follow-up 'lead vocal drier': lead sends only", b.at ("sig_leadVerb") - a.at ("sig_leadVerb"));
+        }
+
+        // A/B and undo
+        {
+            const auto after = ses.captureLive();
+            ses.toggleAB();
+            const auto shownBefore = ses.captureLive();
+            ses.toggleAB();
+            const auto back = ses.captureLive();
+            check (std::abs (shownBefore.at ("sig_leadVerb") - after.at ("sig_leadVerb")) > 1e-4f && std::abs (back.at ("sig_leadVerb") - after.at ("sig_leadVerb")) < 1e-4f,
+                   "A/B: previous vs current chain toggles exactly", 1);
+            ses.undo();
+            const auto undone = ses.captureLive();
+            ses.redo();
+            const auto redone = ses.captureLive();
+            check (std::abs (undone.at ("sig_leadVerb") - after.at ("sig_leadVerb")) > 1e-4f && std::abs (redone.at ("sig_leadVerb") - after.at ("sig_leadVerb")) < 1e-4f,
+                   "Undo / redo of an AI operation", 1);
+        }
+
+        // presets: save / modify / restore / rename / favorite / duplicate / export / import / delete
+        {
+            const auto saved = ses.captureLive();
+            ses.savePreset ("Acceptance Trap");
+            juce::String id;
+            for (const auto& info : ses.presets.list()) if (info.name == "Acceptance Trap") id = info.id;
+            if (auto* prm = p.apvts.getParameter ("sig_width")) prm->setValueNotifyingHost (0.0f);
+            ses.loadPreset (id);
+            const bool restored = std::abs (ses.captureLive()["sig_width"] - saved.at ("sig_width")) < 1e-4f;
+            ses.presets.rename (id, "Acceptance Trap 2");
+            ses.presets.setFavorite (id, true);
+            juce::String dupId, impId;
+            ses.presets.duplicate (id, dupId);
+            const auto exportFile = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("omni_preset_export.ovlpreset");
+            const bool exported = ses.presets.exportTo (id, exportFile).wasOk();
+            const bool imported = ses.presets.importFrom (exportFile, impId).wasOk();
+            bool fav = false;
+            for (const auto& info : ses.presets.list()) if (info.id == id) fav = info.favorite && info.name == "Acceptance Trap 2";
+            for (const auto& x : { id, dupId, impId }) ses.presets.remove (x);
+            exportFile.deleteFile();
+            check (restored && fav && exported && imported && ! dupId.isEmpty(), "Presets restore exactly; rename/favorite/duplicate/export/import work", restored ? 1 : 0);
+        }
+
+        // session persistence in the DAW project
+        {
+            juce::MemoryBlock mb;
+            p.getStateInformation (mb);
+            OmniVoiceProcessor q;
+            q.setStateInformation (mb.getData(), (int) mb.getSize());
+            check (q.getSignatureOrder() == p.getSignatureOrder() && ! q.getSignatureSession().toVar()["history"].getArray()->isEmpty()
+                   && std::abs (q.apvts.getRawParameterValue ("sig_width")->load() - p.apvts.getRawParameterValue ("sig_width")->load()) < 1e-4f,
+                   "Session (chain, order, history) survives project save/load", 1);
+        }
+
+        // reference audio matching: move the take toward a reference's tonal balance
+        {
+            OmniVoiceProcessor r;
+            r.setPlayConfigDetails (2, 2, sr, 512);
+            r.prepareToPlay (sr, 512);
+            auto& rs = r.getSignatureSession();
+            rs.setSource (female, sr, "dark take");
+            rs.setReference (male, sr, "bright reference");
+            rs.request ("Make my vocals have this kind of production", false);
+            rs.waitForJob (120000);
+            const auto& out = rs.getIterations().back().analysis;
+            const auto refA = VocalAnalyzer::analyse (male, sr);
+            const float before = std::abs (af.bandDb[6] - refA.bandDb[6]), after = std::abs (out.bandDb[6] - refA.bandDb[6]);
+            check (rs.getTarget().sources.contains ("Reference audio") && after < before - 3.0f, "Reference matching moves air toward the reference (dB closer)", before - after);
+        }
+
+        // different recording conditions all produce working chains
+        {
+            OmniVoiceProcessor r;
+            r.setPlayConfigDetails (2, 2, sr, 512);
+            r.prepareToPlay (sr, 512);
+            auto& rs = r.getSignatureSession();
+            rs.setSource (rough, sr, "noisy clipped take");
+            rs.request ("modern pop, make it upfront", false);
+            rs.waitForJob (120000);
+            const auto& prop2 = rs.getProposal();
+            const auto& last = rs.getIterations().back().analysis;
+            std::printf ("       rough take: gate %.2f;", prop2.params.at ("prep_gate"));
+            for (const auto& it : rs.getIterations())
+            {
+                std::printf (" [%.1f LUFS, peak %.1f / pre %.1f:", it.analysis.integratedLufs, it.analysis.samplePeakDb, it.preCeilingPeakDb);
+                for (const auto& is : it.issues) std::printf (" %s (%s);", is.name.toRawUTF8(), is.fix.toRawUTF8());
+                std::printf ("]");
+            }
+            std::printf ("\n");
+            check (prop2.params.at ("prep_gate") > 0.2f && last.samplePeakDb <= -0.9f, "Noisy/clipped take: gate engaged, output peak under -1 dBFS", last.samplePeakDb);
+        }
     }
 
     // ================= Metamorph (offline AI pipeline) =================

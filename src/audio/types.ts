@@ -66,4 +66,38 @@ export interface AudioHost {
   morphCommand?(cmd: MorphCommand): void;
   /** Plug-in only: opens the native Auto-Tune Pro editor (Auto + Graph mode). */
   openAutoTune?(): void;
+  /** Plug-in only: Artist Signature Engine session state (analyses, proposal, history, presets...). */
+  sigState?: SigState | null;
+  sigLive?: SigLive | null;
+  sigCommand?(cmd: string, args?: Record<string, unknown>): void;
 }
+
+export interface SigAnalysis {
+  durationSec: number; sampleRate: number; channels: number; lufs: number; lra: number; peakDb: number; rmsDb: number;
+  crestDb: number; dynamicRangeDb: number; clippedRuns: number; pitchValid: boolean; voicedPct: number; f0MedianHz: number;
+  f0LowHz: number; f0HighHz: number; rangeSt: number; meanAbsCents: number; register: string; key: string; keyConfidence: number;
+  bandsDb: Record<string, number>; centroidHz: number; tiltDbPerOct: number; resonances: { hz: number; db: number }[];
+  sibilancePct: number; sibilanceDb: number; noiseFloorDb: number; snrDb: number; hnrDb: number; bandwidthHz: number;
+  tailDb: number | null; correlation: number; sideToMidDb: number; qualityScore: number; issues: string[]; fullMix: boolean;
+}
+export interface SigIteration {
+  index: number; lufs: number; peakDb: number; crestDb: number; presenceDb: number; mudDb: number; airDb: number;
+  sibilanceDb: number; tailDb: number | null; correlation: number; monoLossLu: number; compGrDb: number;
+  issues: { name: string; detail: string; fix: string }[];
+}
+export interface SigState {
+  status: 'idle' | 'working' | 'ready'; stage: string; progress: number; error: string;
+  source?: { name: string; seconds: number; analysis?: SigAnalysis };
+  reference?: { name: string; seconds: number; analysis?: SigAnalysis };
+  interpretation: { references: { id: string; name: string; kind: string; matched: string }[]; descriptors: { id: string; matched: string; scope: string; intensity: number }[]; unknown: string[]; cloneRequest: boolean };
+  target?: { characteristics: string[]; techniques: string[]; sources: string[] };
+  pending: boolean; needsConfirm: boolean;
+  proposal?: { rationale: string[]; order: string; loudnessTarget: number; params: Record<string, number> };
+  iterations: SigIteration[];
+  history: { label: string; time: number; order: string }[]; historyIndex: number; canAB: boolean; abShowingBefore: boolean;
+  audition: string; order: string; userModified: string[];
+  conversation: { role: 'user' | 'engine'; text: string }[];
+  presets: { id: string; name: string; favorite: boolean; modified: number }[];
+  library: { id: string; name: string; kind: string; genre: string }[];
+}
+export interface SigLive { capturing: boolean; captured: number; captureMax: number; compGr: number; layerPeaks: number[]; order: string }

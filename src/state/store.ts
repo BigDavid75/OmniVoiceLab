@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { PRESETS, DEFAULT_PRESET, type PresetPatch } from './presets';
+import paramsJson from '../../shared/params.json';
 
 export type ModuleId = 'prep' | 'tune' | 'morph' | 'mutator' | 'choir';
 export type MacroId = 'vibe' | 'harmony' | 'morph' | 'texture';
@@ -25,6 +26,8 @@ export interface PluginParams {
   mutator: { on: boolean; ring: number; mode: MutationMode; shift: number; amount: number };
   choir: { on: boolean; spread: number; depth: number; detune: number; humanize: number; mix: number; voices: VoiceNode[] };
   macros: Record<MacroId, { x: number; y: number }>;
+  /** Artist Signature chain (inserts, layers, space): keys = param id without the 'sig_' prefix. */
+  sig: Record<string, number | boolean | string>;
   output: number; // 0..1  (maps to -24..+6 dB)
   input: number; // 0..1  (maps to -24..+12 dB)
 }
@@ -67,6 +70,14 @@ export function defaultVoices(): VoiceNode[] {
   return v;
 }
 
+/** Defaults of every Artist Signature parameter, built from the shared parameter contract. */
+function signatureDefaults(): Record<string, number | boolean | string> {
+  const out: Record<string, number | boolean | string> = {};
+  for (const p of paramsJson.params as { id: string; path: string[]; default: unknown }[])
+    if (p.path[0] === 'sig') out[p.path[1]] = p.default as number | boolean | string;
+  return out;
+}
+
 export const DEFAULTS: PluginParams = {
   prep: { on: true, gate: 0.35, deEss: 0.4, air: 0.45, lowCut: 0.3, presence: 0.5, warmth: 0.4 },
   tune: {
@@ -78,6 +89,7 @@ export const DEFAULTS: PluginParams = {
   morph: { on: true, model: 'Honeyed Soul', amount: 0.65, rangeMatching: true, transforming: true, sibilance: 0.8, transpose: 0 },
   mutator: { on: true, ring: 0.3, mode: 'android', shift: 0.5, amount: 0.25 },
   choir: { on: true, spread: 0.6, depth: 0.5, detune: 0.35, humanize: 0.4, mix: 0.35, voices: defaultVoices() },
+  sig: signatureDefaults(),
   macros: {
     vibe: { x: 0.5, y: 0.5 },
     harmony: { x: 0.5, y: 0.5 },

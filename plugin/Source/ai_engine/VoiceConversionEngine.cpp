@@ -10,12 +10,15 @@ namespace omni::ai
 {
 struct VoiceConversionEngine::Sessions
 {
+   #if OMNI_WITH_ONNX
     std::unique_ptr<Ort::Session> encoder;
     std::map<juce::String, std::unique_ptr<Ort::Session>> decoders; // keyed by decoder file path
     std::unique_ptr<Ort::RunOptions> runOptions; // created lazily: Ort objects need the runtime to be loaded
+   #endif
     juce::SpinLock runLock;                      // guards runOptions between worker and terminate()
 };
 
+#if OMNI_WITH_ONNX
 namespace
 {
 std::unique_ptr<Ort::Session> openSession (const juce::File& f)
@@ -30,6 +33,7 @@ std::unique_ptr<Ort::Session> openSession (const juce::File& f)
    #endif
 }
 } // namespace
+#endif
 
 VoiceConversionEngine::VoiceConversionEngine() : sessions (std::make_unique<Sessions>()) {}
 VoiceConversionEngine::~VoiceConversionEngine() = default;
@@ -77,8 +81,10 @@ void VoiceConversionEngine::terminate()
 {
     cancelled.store (true);
     if (sessions == nullptr) return;
+   #if OMNI_WITH_ONNX
     const juce::SpinLock::ScopedLockType sl (sessions->runLock);
     if (sessions->runOptions) sessions->runOptions->SetTerminate();
+   #endif
 }
 
 std::vector<float> VoiceConversionEngine::resample (const std::vector<float>& in, double fromSr, double toSr, size_t outLen)
@@ -153,6 +159,10 @@ juce::Result VoiceConversionEngine::convert (const std::vector<float>& input, do
 juce::Result VoiceConversionEngine::runNeural (const std::vector<float>& x16k, const std::vector<float>& f0, const VoiceEntry& voice,
                                                std::vector<float>& out48, const Progress& progress, const ShouldCancel& cancel)
 {
+#if ! OMNI_WITH_ONNX
+    juce::ignoreUnused (x16k, f0, voice, out48, progress, cancel);
+    return juce::Result::fail ("built without ONNX Runtime");
+#else
     try
     {
         if (! sessions->encoder)
@@ -256,6 +266,7 @@ juce::Result VoiceConversionEngine::runNeural (const std::vector<float>& x16k, c
         sessions->decoders.clear();
         return juce::Result::fail (juce::String ("ONNX Runtime: ") + e.what());
     }
+#endif
 }
 
 void VoiceConversionEngine::renderDsp (const std::vector<float>& in, double sr, int modelIndex, float semis, std::vector<float>& out)

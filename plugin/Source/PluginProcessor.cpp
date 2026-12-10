@@ -3,11 +3,12 @@
  #include "PluginEditor.h"
 #endif
 
-OmniVoiceProcessor::OmniVoiceProcessor()
+OmniVoiceProcessor::OmniVoiceProcessor (Role r)
     : AudioProcessor (BusesProperties()
                           .withInput ("Input", juce::AudioChannelSet::stereo(), true)
                           .withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
-      apvts (*this, nullptr, "OmniVoiceLab", omni::createLayout())
+      apvts (*this, nullptr, "OmniVoiceLab", omni::createLayout()),
+      role (r)
 {
     raw.bypass = apvts.getRawParameterValue ("bypass");
     raw.input = apvts.getRawParameterValue ("input");
@@ -34,7 +35,12 @@ OmniVoiceProcessor::OmniVoiceProcessor()
     raw.morph_sibilance = apvts.getRawParameterValue ("morph_sibilance");
     raw.morph_transpose = apvts.getRawParameterValue ("morph_transpose");
     atParams.attach (apvts);
-    autoTuneController.startTimerHz (30);
+    signature.attach (apvts);
+    if (role == Role::Plugin)
+    {
+        autoTuneController.startTimerHz (30);
+        session = std::make_unique<omni::sig::SignatureSession> (*this);
+    }
     raw.mut_on = apvts.getRawParameterValue ("mut_on");
     raw.mut_ring = apvts.getRawParameterValue ("mut_ring");
     raw.mut_mode = apvts.getRawParameterValue ("mut_mode");
@@ -52,6 +58,7 @@ OmniVoiceProcessor::~OmniVoiceProcessor()
 {
     captureWatcher.stopTimer();
     autoTuneController.stopTimer();
+    session.reset();
     worker.reset(); // terminates ONNX Runtime and joins the inference thread
 }
 
@@ -73,6 +80,7 @@ void OmniVoiceProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     dryCopy.setSize (2, n);
     prep.prepare (sr);
     autoTune.prepare (sr, n);
+    signature.prepare (sr, n);
     reportedLatency = autoTune.latencySamples ((omni::at::Quality) omni::at::AutoTuneParameters::i (atParams.quality));
     setLatencySamples (reportedLatency);
     // Metamorph capture cache (mono, post Auto-Tune). Never reallocated while a take is being captured/processed.
@@ -124,6 +132,19 @@ void OmniVoiceProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::M
         juce::FloatVectorOperations::multiply (m, 0.5f, n);
     }
 
+    // ---- Artist Signature: capture the raw (pre-chain) stereo input for analysis ----
+    if (sigCapturing.load (std::memory_order_acquire))
+    {
+        const int pos = sigCapturePos.load (std::memory_order_relaxed);
+        const int count = juce::jmin (n, sigCapture.getNumSamples() - pos);
+        if (count > 0)
+        {
+            for (int ch = 0; ch < 2; ++ch) sigCapture.copyFrom (ch, pos, dryCopy, ch, 0, count);
+            sigCapturePos.store (pos + count, std::memory_order_release);
+        }
+        if (count < n) sigCapturing.store (false, std::memory_order_release); // buffer full: stop (UI picks it up)
+    }
+
     inGain.target = omni::dbToGain (-24.0f + v (raw.input) * 36.0f);
     for (int i = 0; i < n; ++i) m[i] *= inGain.next();
     telemetry.input.push (m, n);
@@ -169,15 +190,34 @@ void OmniVoiceProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::M
     mutator.process (m, n, { b (raw.mut_on), v (raw.mut_ring), (int) v (raw.mut_mode), v (raw.mut_shift), v (raw.mut_amount) });
     telemetry.carrierHz.store (mutator.carrierHz);
 
+    // ---- Artist Signature: lead inserts (EQ / Compressor / Saturation in the generated order) ----
+    signature.processLead (m, n);
+
     // ---- Choir: mono -> stereo ----
     float* L = work.getWritePointer (0);
     float* R = work.getWritePointer (1);
     choir.process (m, L, R, n, { b (raw.choir_on), v (raw.choir_spread), v (raw.choir_depth), v (raw.choir_detune),
                                  v (raw.choir_humanize), v (raw.choir_mix) }, voices);
 
+    // ---- Artist Signature: lead bus, generated vocal layers, delay + reverb, width, output ----
+    {
+        omni::sig::LayerContext ctx;
+        ctx.leadHz = autoTune.getOutputHz();
+        ctx.key = omni::at::AutoTuneParameters::i (atParams.key);
+        ctx.scaleMask = omni::at::Scales::mask (omni::at::AutoTuneParameters::i (atParams.scale));
+        ctx.bpm = autoTune.tracker.tempo.load (std::memory_order_relaxed);
+        signature.processStereo (m, L, R, n, ctx);
+    }
+
     // ---- master: output gain, limiter, bypass crossfade ----
     outGain.target = omni::dbToGain (-24.0f + v (raw.output) * 30.0f);
     for (int i = 0; i < n; ++i) { const float g = outGain.next(); L[i] *= g; R[i] *= g; }
+    {
+        // true peak before the master limiter (which hard-clips at 0 dBFS) - lets the AI refiner see real overs
+        float pk = 0.0f;
+        for (int i = 0; i < n; ++i) pk = juce::jmax (pk, std::abs (L[i]), std::abs (R[i]));
+        preCeilingPeak.store (pk, std::memory_order_relaxed);
+    }
     {
         juce::dsp::AudioBlock<float> block (work.getArrayOfWritePointers(), 2, (size_t) n);
         limiter.process (juce::dsp::ProcessContextReplacing<float> (block));
@@ -193,6 +233,27 @@ void OmniVoiceProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::M
     }
 
     for (int i = 0; i < n; ++i) { L[i] = juce::jlimit (-1.0f, 1.0f, L[i]); R[i] = juce::jlimit (-1.0f, 1.0f, R[i]); } // final safety ceiling
+
+    // ---- Artist Signature audition: a rendered iteration / the original replaces the output (looped) ----
+    if (auto* ab = sigAudition.load())
+    {
+        sigAuditionInUse.store (ab);
+        if (sigAudition.load() == ab) // still current after publishing in-use
+        {
+            int pos = sigAuditionPos.load (std::memory_order_relaxed);
+            const int len = ab->getNumSamples();
+            const float* al = ab->getReadPointer (0);
+            const float* ar = ab->getReadPointer (juce::jmin (1, ab->getNumChannels() - 1));
+            for (int i = 0; i < n && len > 0; ++i)
+            {
+                L[i] = al[pos];
+                R[i] = ar[pos];
+                if (++pos >= len) pos = 0;
+            }
+            sigAuditionPos.store (pos, std::memory_order_relaxed);
+        }
+        sigAuditionInUse.store (nullptr);
+    }
 
     telemetry.outL.push (L, n);
     telemetry.outR.push (R, n);
@@ -251,6 +312,8 @@ void OmniVoiceProcessor::getStateInformation (juce::MemoryBlock& destData)
         state.appendChild (graph.toValueTree(), nullptr);
     }
     state.setProperty ("atKeyboard", keyboard.toString(), nullptr);
+    if (session) state.appendChild (session->toValueTree(), nullptr);
+    else state.setProperty ("sigOrder", getSignatureOrder(), nullptr);
     state.appendChild (abState.toValueTree(), nullptr);
     if (auto xml = state.createXml()) copyXmlToBinary (*xml, destData);
 }
@@ -290,6 +353,12 @@ void OmniVoiceProcessor::setStateInformation (const void* data, int sizeInBytes)
             }
             keyboard.fromString (tree.getProperty ("atKeyboard").toString());
             tree.removeProperty ("atKeyboard", nullptr);
+            if (auto sg = tree.getChildWithName ("Signature"); sg.isValid())
+            {
+                if (session) session->fromValueTree (sg);
+                else setSignatureOrder (sg.getProperty ("order").toString());
+                tree.removeChild (sg, nullptr);
+            }
             graphUndo.clearUndoHistory();
             graphEdited();
             apvts.replaceState (tree);
@@ -336,6 +405,40 @@ void OmniVoiceProcessor::syncAutoTune()
         reportedLatency = lat;
         setLatencySamples (lat);
     }
+}
+
+void OmniVoiceProcessor::setSignatureOrder (const juce::String& order)
+{
+    std::array<int, omni::sig::kNumInserts> o {};
+    if (omni::sig::SignatureChain::orderFromString (order, o)) signature.setOrder (o);
+}
+
+void OmniVoiceProcessor::setSignatureAudition (const juce::AudioBuffer<float>* buffer)
+{
+    const auto* old = sigAudition.exchange (buffer);
+    sigAuditionPos.store (0);
+    // wait (briefly, message thread) until the audio thread has finished the block that may still read `old`
+    if (old != nullptr)
+        for (int i = 0; i < 500 && sigAuditionInUse.load() == old; ++i)
+            juce::Thread::sleep (1);
+}
+
+void OmniVoiceProcessor::startSignatureCapture()
+{
+    const int len = (int) (juce::jmax (44100.0, sr) * kSigCaptureSeconds);
+    if (sigCapture.getNumSamples() != len) sigCapture.setSize (2, len); // allocated here, never on the audio thread
+    sigCapturePos.store (0);
+    sigCapturing.store (true, std::memory_order_release);
+}
+
+juce::AudioBuffer<float> OmniVoiceProcessor::stopSignatureCapture()
+{
+    sigCapturing.store (false, std::memory_order_release);
+    juce::Thread::sleep (5); // let a block in flight finish writing
+    const int len = sigCapturePos.load (std::memory_order_acquire);
+    juce::AudioBuffer<float> out (2, juce::jmax (0, len));
+    for (int ch = 0; ch < 2 && len > 0; ++ch) out.copyFrom (ch, 0, sigCapture, ch, 0, len);
+    return out;
 }
 
 void OmniVoiceProcessor::setTrackPitch (bool armed)

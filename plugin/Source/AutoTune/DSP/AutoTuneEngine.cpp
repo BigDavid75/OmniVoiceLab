@@ -166,6 +166,7 @@ void AutoTuneEngine::onEstimate (int offset) noexcept
     control.formantFactor = enabled ? (1.0f / throat) * vib.formantFactor : 1.0f;
     gainTarget = enabled ? vib.gain : 1.0f;
     lastCents.store (voiced && target > 0 ? (raw - target) * 100.0f : 0.0f, std::memory_order_relaxed);
+    outputHz = voiced && out > 0 ? 440.0f * std::pow (2.0f, (out - 69.0f) / 12.0f) : 0.0f;
 
     // ---- telemetry: web pitch graph + native visualizer ----
     const float shownTarget = target > 0 ? target + (enabled ? transpose : 0.0f) : 0.0f;

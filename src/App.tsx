@@ -10,6 +10,7 @@ import { Choir } from './components/modules/Choir';
 import { MasterDock } from './components/MasterDock';
 import { BottomBar } from './components/BottomBar';
 import { SettingsModal } from './components/SettingsModal';
+import { ArtistSignaturePanel } from './components/signature/ArtistSignaturePanel';
 import { useTransport } from './hooks/useTransport';
 import { PulseLogo, Play } from './components/ui/Icons';
 
@@ -34,6 +35,7 @@ export default function App() {
   const transport = useTransport();
   const playing = usePlugin((s) => s.playing);
   const started = useRef(false);
+  const [sigOpen, setSigOpen] = useState(false);
 
   // Mirror store -> audio graph.
   useEffect(() => {
@@ -69,7 +71,7 @@ export default function App() {
       className="relative flex flex-col gap-2.5 rounded-[3px] bg-chassis p-3 font-sans text-ink"
       style={{ width: W, height: H, backgroundImage: 'radial-gradient(1200px 500px at 50% -10%, rgba(80,100,140,.10), transparent), linear-gradient(180deg,#14171D,#101318)' }}
     >
-      <Header />
+      <Header onSignature={() => setSigOpen(true)} />
       <div className="flex min-h-0 flex-1 gap-2.5">
         <VocalPrep />
         <AutoTuneAdvanced />
@@ -80,7 +82,8 @@ export default function App() {
       <MasterDock />
       <BottomBar transport={transport} />
       <SettingsModal />
-      {!isPlugin && !started.current && (
+      {sigOpen && <ArtistSignaturePanel onClose={() => setSigOpen(false)} />}
+      {!isPlugin && !started.current && !sigOpen && (
         <button
           type="button"
           onClick={transport.play}

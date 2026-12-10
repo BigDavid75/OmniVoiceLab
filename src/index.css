@@ -29,3 +29,38 @@ select option {
 canvas {
   display: block;
 }
+
+/* Compact range sliders for the Artist Signature layer mixer (native thumbs are huge in WebKitGTK/WKWebView). */
+.sig-range {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 12px;
+  background: transparent;
+  cursor: pointer;
+}
+.sig-range::-webkit-slider-runnable-track {
+  height: 3px;
+  border-radius: 2px;
+  background: #2b313c;
+}
+.sig-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 9px;
+  height: 9px;
+  margin-top: -3px;
+  border-radius: 50%;
+  background: #f5c43a;
+  box-shadow: 0 0 4px rgba(245, 196, 58, 0.5);
+}
+.sig-range::-moz-range-track {
+  height: 3px;
+  border-radius: 2px;
+  background: #2b313c;
+}
+.sig-range::-moz-range-thumb {
+  width: 9px;
+  height: 9px;
+  border: 0;
+  border-radius: 50%;
+  background: #f5c43a;
+}

@@ -46,11 +46,22 @@ target_sources(OmniVoiceLab PRIVATE
     Source/AutoTune/UI/AutoModeView.cpp
     Source/AutoTune/UI/GraphEditorComponent.cpp
     Source/AutoTune/UI/GraphModeView.cpp
-    Source/AutoTune/UI/AutoTuneEditorComponent.cpp)
+    Source/AutoTune/UI/AutoTuneEditorComponent.cpp
+    Source/Signature/SignatureChain.cpp
+    Source/Signature/VocalAnalyzer.cpp
+    Source/Signature/SignatureIntelligence.cpp
+    Source/Signature/SignatureSession.cpp)
 
 target_include_directories(OmniVoiceLab PRIVATE Source)
 
 # ---- ONNX Runtime (Metamorph AI engine) ----
+option(OMNI_WITH_ONNX "Build Metamorph's ONNX inference path (OFF: DSP fallback only, no ONNX Runtime download)" ON)
+if(NOT OMNI_WITH_ONNX)
+    message(STATUS "OMNI_WITH_ONNX=OFF: Metamorph AI inference compiled out (DSP fallback only)")
+    add_library(onnxruntime_headers INTERFACE)
+    target_compile_definitions(onnxruntime_headers INTERFACE OMNI_WITH_ONNX=0)
+    set(OMNI_ORT_RUNTIME "")
+else()
 # The plug-in compiles against the ORT headers and loads the shared library at runtime
 # (see ai_engine/OnnxRuntimeLoader.h); the library is copied into every plug-in bundle after the build.
 #
@@ -150,10 +161,12 @@ message(STATUS "ONNX Runtime library: ${OMNI_ORT_RUNTIME}")
 
 add_library(onnxruntime_headers INTERFACE)
 target_include_directories(onnxruntime_headers SYSTEM INTERFACE "${OMNI_ORT_INCLUDE_DIR}")
+target_compile_definitions(onnxruntime_headers INTERFACE OMNI_WITH_ONNX=1)
+endif()
 
 # Copy the runtime next to each built format's binary (macOS: <bundle>/Contents/Frameworks).
 function(omni_bundle_ort format_target)
-    if(NOT TARGET ${format_target})
+    if(NOT TARGET ${format_target} OR NOT OMNI_ORT_RUNTIME)
         return()
     endif()
     get_target_property(_is_bundle ${format_target} BUNDLE)
@@ -171,7 +184,9 @@ endfunction()
 # Built web UI (index.html + hashed assets) embedded into the binary.
 file(GLOB_RECURSE UI_FILES CONFIGURE_DEPENDS "${UI_DIST}/*")
 juce_add_binary_data(OmniVoiceUI HEADER_NAME UIData.h NAMESPACE UIData SOURCES ${UI_FILES})
-juce_add_binary_data(OmniVoiceShared HEADER_NAME SharedData.h NAMESPACE SharedData SOURCES "${CMAKE_SOURCE_DIR}/shared/params.json")
+juce_add_binary_data(OmniVoiceShared HEADER_NAME SharedData.h NAMESPACE SharedData SOURCES
+    "${CMAKE_SOURCE_DIR}/shared/params.json"
+    "${CMAKE_SOURCE_DIR}/shared/signature_profiles.json")
 set_target_properties(OmniVoiceUI OmniVoiceShared PROPERTIES POSITION_INDEPENDENT_CODE TRUE)
 
 target_compile_definitions(OmniVoiceLab PUBLIC
@@ -210,7 +225,11 @@ if(OMNI_BUILD_TESTS)
     Source/AutoTune/DSP/AutoQuantizer.cpp
     Source/AutoTune/DSP/VibratoLFO.cpp
     Source/AutoTune/DSP/AutoTuneEngine.cpp
-    Source/AutoTune/Graph/GraphTimelineData.cpp)
+    Source/AutoTune/Graph/GraphTimelineData.cpp
+    Source/Signature/SignatureChain.cpp
+    Source/Signature/VocalAnalyzer.cpp
+    Source/Signature/SignatureIntelligence.cpp
+    Source/Signature/SignatureSession.cpp)
     target_include_directories(OmniVoiceTests PRIVATE Source)
     target_compile_definitions(OmniVoiceTests PRIVATE
         OMNI_HEADLESS=1 JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_MODAL_LOOPS_PERMITTED=1

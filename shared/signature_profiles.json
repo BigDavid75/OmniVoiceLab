@@ -1,0 +1,2798 @@
+{
+ "format": "omnivoice-signature-profiles",
+ "version": 1,
+ "notes": "Production-technique profiles. Artist entries summarise publicly described production characteristics only; the engine never models or clones a singer's voice. Add profiles or descriptors here (or as .json files in the user Profiles folder) without changing the engine.",
+ "defaults": {
+  "tuning": {
+   "amount": 0.5,
+   "retuneMs": [
+    20,
+    60
+   ],
+   "flex": [
+    0.2,
+    0.45
+   ],
+   "humanize": [
+    0.15,
+    0.35
+   ],
+   "style": "Modern",
+   "naturalVibrato": true
+  },
+  "tone": {
+   "brightness": 0.1,
+   "warmth": 0.15,
+   "air": 0.3,
+   "presence": 0.15,
+   "mudCut": 0.5
+  },
+  "dynamics": {
+   "compression": 0.55,
+   "ratio": [
+    2.5,
+    4
+   ],
+   "attackMs": [
+    8,
+    20
+   ],
+   "releaseMs": [
+    80,
+    180
+   ]
+  },
+  "saturation": {
+   "amount": 0.15,
+   "mode": "Tape"
+  },
+  "layers": {},
+  "space": {
+   "width": 0.55,
+   "reverb": 0.3,
+   "reverbSize": 0.5,
+   "predelayMs": 30,
+   "delay": 0.15,
+   "delayDiv": "1/8",
+   "delayFeedback": 0.3,
+   "pingPong": true,
+   "leadDry": 0.65
+  },
+  "insertOrder": [
+   "eq",
+   "comp",
+   "sat"
+  ],
+  "loudnessLufs": -16
+ },
+ "profiles": [
+  {
+   "id": "melodic-trap",
+   "name": "Melodic Trap",
+   "kind": "genre",
+   "aliases": [
+    "melodic trap",
+    "melodic rap",
+    "modern melodic trap",
+    "trap melodic"
+   ],
+   "genre": "Hip-hop / Trap",
+   "characteristics": [
+    "Melodic trap vocal production",
+    "Expressive, audible pitch correction",
+    "Atmospheric vocal textures",
+    "Wide stereo doubles",
+    "Tempo-synced delay throws"
+   ],
+   "techniques": [
+    "Fast retune with low Flex-Tune",
+    "Harmonic saturation for density",
+    "Stereo doubles + subtle octave-down layer",
+    "Dark, long reverb on layers; drier lead",
+    "Dotted-quarter ping-pong delay"
+   ],
+   "targets": {
+    "tuning": {
+     "amount": 0.85,
+     "retuneMs": [
+      5,
+      25
+     ],
+     "flex": [
+      0,
+      0.15
+     ],
+     "humanize": [
+      0,
+      0.15
+     ],
+     "style": "Modern",
+     "naturalVibrato": false
+    },
+    "tone": {
+     "brightness": 0.1,
+     "warmth": 0.1,
+     "air": 0.3,
+     "presence": 0.2,
+     "mudCut": 0.6
+    },
+    "dynamics": {
+     "compression": 0.7,
+     "ratio": [
+      3,
+      6
+     ],
+     "attackMs": [
+      3,
+      10
+     ],
+     "releaseMs": [
+      60,
+      140
+     ]
+    },
+    "saturation": {
+     "amount": 0.45,
+     "mode": "Tube"
+    },
+    "layers": {
+     "dbl": 0.55,
+     "odn": 0.25,
+     "atm": 0.35
+    },
+    "space": {
+     "width": 0.8,
+     "reverb": 0.55,
+     "reverbSize": 0.8,
+     "predelayMs": 40,
+     "delay": 0.4,
+     "delayDiv": "1/4D",
+     "delayFeedback": 0.4,
+     "pingPong": true,
+     "leadDry": 0.6
+    },
+    "insertOrder": [
+     "eq",
+     "comp",
+     "sat"
+    ],
+    "loudnessLufs": -16
+   },
+   "reference": "Common production descriptions of melodic trap vocals (tuned leads, stacked doubles, atmospheric FX)."
+  },
+  {
+   "id": "trap",
+   "name": "Trap",
+   "kind": "genre",
+   "aliases": [
+    "trap",
+    "hard trap"
+   ],
+   "genre": "Hip-hop / Trap",
+   "characteristics": [
+    "Aggressive, upfront rap/trap vocal",
+    "Hard pitch correction on melodic parts",
+    "Tight compression",
+    "Short slap or 1/8 delay"
+   ],
+   "techniques": [
+    "Very fast retune",
+    "Firm compression with fast attack",
+    "Moderate saturation",
+    "Mostly dry lead, short delay"
+   ],
+   "targets": {
+    "tuning": {
+     "amount": 0.9,
+     "retuneMs": [
+      0,
+      12
+     ],
+     "flex": [
+      0,
+      0.05
+     ],
+     "humanize": [
+      0,
+      0.05
+     ],
+     "style": "Modern",
+     "naturalVibrato": false
+    },
+    "tone": {
+     "brightness": 0.2,
+     "warmth": 0.0,
+     "air": 0.2,
+     "presence": 0.4,
+     "mudCut": 0.6
+    },
+    "dynamics": {
+     "compression": 0.8,
+     "ratio": [
+      4,
+      8
+     ],
+     "attackMs": [
+      1,
+      6
+     ],
+     "releaseMs": [
+      40,
+      100
+     ]
+    },
+    "saturation": {
+     "amount": 0.4,
+     "mode": "Tape"
+    },
+    "layers": {
+     "dbl": 0.4
+    },
+    "space": {
+     "width": 0.55,
+     "reverb": 0.25,
+     "reverbSize": 0.4,
+     "predelayMs": 20,
+     "delay": 0.3,
+     "delayDiv": "1/8",
+     "delayFeedback": 0.25,
+     "pingPong": false,
+     "leadDry": 0.8
+    },
+    "insertOrder": [
+     "eq",
+     "comp",
+     "sat"
+    ],
+    "loudnessLufs": -15
+   },
+   "reference": "General trap vocal production conventions."
+  },
+  {
+   "id": "drill",
+   "name": "Drill",
+   "kind": "genre",
+   "aliases": [
+    "drill",
+    "uk drill",
+    "ny drill"
+   ],
+   "genre": "Hip-hop / Drill",
+   "characteristics": [
+    "Dark, aggressive, dry delivery",
+    "Little reverb",
+    "Punchy compression"
+   ],
+   "techniques": [
+    "Darker EQ, upper-mid bite",
+    "Hard compression",
+    "Short 1/8 delay throws only"
+   ],
+   "targets": {
+    "tuning": {
+     "amount": 0.35,
+     "retuneMs": [
+      30,
+      80
+     ],
+     "flex": [
+      0.2,
+      0.5
+     ],
+     "humanize": [
+      0.1,
+      0.3
+     ],
+     "style": "Modern",
+     "naturalVibrato": true
+    },
+    "tone": {
+     "brightness": -0.3,
+     "warmth": 0.1,
+     "air": -0.2,
+     "presence": 0.3,
+     "mudCut": 0.7
+    },
+    "dynamics": {
+     "compression": 0.85,
+     "ratio": [
+      5,
+      10
+     ],
+     "attackMs": [
+      1,
+      5
+     ],
+     "releaseMs": [
+      40,
+      90
+     ]
+    },
+    "saturation": {
+     "amount": 0.35,
+     "mode": "Tape"
+    },
+    "layers": {
+     "dbl": 0.2
+    },
+    "space": {
+     "width": 0.35,
+     "reverb": 0.12,
+     "reverbSize": 0.3,
+     "predelayMs": 10,
+     "delay": 0.2,
+     "delayDiv": "1/8",
+     "delayFeedback": 0.2,
+     "pingPong": false,
+     "leadDry": 0.9
+    },
+    "insertOrder": [
+     "eq",
+     "sat",
+     "comp"
+    ],
+    "loudnessLufs": -15
+   },
+   "reference": "General drill vocal production conventions."
+  },
+  {
+   "id": "modern-rnb",
+   "name": "Contemporary R&B",
+   "kind": "genre",
+   "aliases": [
+    "r&b",
+    "rnb",
+    "r and b",
+    "contemporary r&b",
+    "modern r&b",
+    "polished r&b"
+   ],
+   "genre": "R&B",
+   "characteristics": [
+    "Polished, intimate lead",
+    "Transparent pitch correction",
+    "Stacked harmonies",
+    "Lush reverb and dotted delays"
+   ],
+   "techniques": [
+    "Medium retune with natural vibrato",
+    "Smooth compression",
+    "Airy top end, controlled sibilance",
+    "Harmony stack + doubles"
+   ],
+   "targets": {
+    "tuning": {
+     "amount": 0.55,
+     "retuneMs": [
+      25,
+      60
+     ],
+     "flex": [
+      0.25,
+      0.5
+     ],
+     "humanize": [
+      0.2,
+      0.4
+     ],
+     "style": "Modern",
+     "naturalVibrato": true
+    },
+    "tone": {
+     "brightness": 0.2,
+     "warmth": 0.25,
+     "air": 0.45,
+     "presence": 0.1,
+     "mudCut": 0.5
+    },
+    "dynamics": {
+     "compression": 0.6,
+     "ratio": [
+      2.5,
+      4
+     ],
+     "attackMs": [
+      8,
+      20
+     ],
+     "releaseMs": [
+      80,
+      200
+     ]
+    },
+    "saturation": {
+     "amount": 0.2,
+     "mode": "Tube"
+    },
+    "layers": {
+     "dbl": 0.35,
+     "hup": 0.3,
+     "hdn": 0.25
+    },
+    "space": {
+     "width": 0.7,
+     "reverb": 0.45,
+     "reverbSize": 0.65,
+     "predelayMs": 35,
+     "delay": 0.3,
+     "delayDiv": "1/8D",
+     "delayFeedback": 0.35,
+     "pingPong": true,
+     "leadDry": 0.5
+    },
+    "insertOrder": [
+     "eq",
+     "comp",
+     "sat"
+    ],
+    "loudnessLufs": -16
+   },
+   "reference": "General contemporary R&B vocal production conventions."
+  },
+  {
+   "id": "pop",
+   "name": "Modern Pop",
+   "kind": "genre",
+   "aliases": [
+    "pop",
+    "modern pop",
+    "radio pop",
+    "pop vocal"
+   ],
+   "genre": "Pop",
+   "characteristics": [
+    "Bright, polished, upfront lead",
+    "Tight but musical tuning",
+    "Wide doubles and harmonies",
+    "Controlled, short-to-medium space"
+   ],
+   "techniques": [
+    "Fast-medium retune with natural vibrato",
+    "Firm compression for consistency",
+    "Presence and air lift",
+    "Stereo doubles"
+   ],
+   "targets": {
+    "tuning": {
+     "amount": 0.65,
+     "retuneMs": [
+      15,
+      40
+     ],
+     "flex": [
+      0.1,
+      0.35
+     ],
+     "humanize": [
+      0.15,
+      0.3
+     ],
+     "style": "Modern",
+     "naturalVibrato": true
+    },
+    "tone": {
+     "brightness": 0.4,
+     "warmth": 0.0,
+     "air": 0.5,
+     "presence": 0.35,
+     "mudCut": 0.6
+    },
+    "dynamics": {
+     "compression": 0.7,
+     "ratio": [
+      3,
+      5
+     ],
+     "attackMs": [
+      5,
+      15
+     ],
+     "releaseMs": [
+      60,
+      150
+     ]
+    },
+    "saturation": {
+     "amount": 0.2,
+     "mode": "Tape"
+    },
+    "layers": {
+     "dbl": 0.45,
+     "hup": 0.2
+    },
+    "space": {
+     "width": 0.7,
+     "reverb": 0.35,
+     "reverbSize": 0.5,
+     "predelayMs": 30,
+     "delay": 0.25,
+     "delayDiv": "1/8",
+     "delayFeedback": 0.3,
+     "pingPong": true,
+     "leadDry": 0.6
+    },
+    "insertOrder": [
+     "eq",
+     "comp",
+     "sat"
+    ],
+    "loudnessLufs": -15
+   },
+   "reference": "General pop vocal production conventions."
+  },
+  {
+   "id": "synth-pop",
+   "name": "Synth-Pop / 80s Revival",
+   "kind": "genre",
+   "aliases": [
+    "synth pop",
+    "synthpop",
+    "synthwave",
+    "80s"
+   ],
+   "genre": "Pop",
+   "characteristics": [
+    "Bright, glossy lead",
+    "Big gated/plate-style reverb",
+    "Dotted delays",
+    "Stacked harmonies"
+   ],
+   "techniques": [
+    "Airy EQ",
+    "Smooth compression",
+    "Big reverb, 1/8 dotted delay"
+   ],
+   "targets": {
+    "tuning": {
+     "amount": 0.6,
+     "retuneMs": [
+      20,
+      45
+     ],
+     "flex": [
+      0.15,
+      0.35
+     ],
+     "humanize": [
+      0.15,
+      0.3
+     ],
+     "style": "Modern",
+     "naturalVibrato": true
+    },
+    "tone": {
+     "brightness": 0.45,
+     "warmth": 0.0,
+     "air": 0.55,
+     "presence": 0.25,
+     "mudCut": 0.6
+    },
+    "dynamics": {
+     "compression": 0.6,
+     "ratio": [
+      3,
+      4
+     ],
+     "attackMs": [
+      8,
+      20
+     ],
+     "releaseMs": [
+      80,
+      180
+     ]
+    },
+    "saturation": {
+     "amount": 0.15,
+     "mode": "Tape"
+    },
+    "layers": {
+     "dbl": 0.4,
+     "hup": 0.3,
+     "oup": 0.15
+    },
+    "space": {
+     "width": 0.8,
+     "reverb": 0.6,
+     "reverbSize": 0.8,
+     "predelayMs": 40,
+     "delay": 0.35,
+     "delayDiv": "1/8D",
+     "delayFeedback": 0.35,
+     "pingPong": true,
+     "leadDry": 0.4
+    },
+    "insertOrder": [
+     "eq",
+     "comp",
+     "sat"
+    ],
+    "loudnessLufs": -16
+   },
+   "reference": "General synth-pop production conventions."
+  },
+  {
+   "id": "bedroom-pop",
+   "name": "Intimate Bedroom Pop",
+   "kind": "genre",
+   "aliases": [
+    "bedroom pop",
+    "indie pop",
+    "whisper pop",
+    "intimate pop"
+   ],
+   "genre": "Indie / Pop",
+   "characteristics": [
+    "Close, intimate, quiet lead",
+    "Natural tuning",
+    "Warm low-mids, soft top",
+    "Small, dark room ambience"
+   ],
+   "techniques": [
+    "Gentle compression",
+    "Warmth over brightness",
+    "Subtle doubles / octave-down whisper"
+   ],
+   "targets": {
+    "tuning": {
+     "amount": 0.3,
+     "retuneMs": [
+      50,
+      120
+     ],
+     "flex": [
+      0.4,
+      0.7
+     ],
+     "humanize": [
+      0.3,
+      0.6
+     ],
+     "style": "Modern",
+     "naturalVibrato": true
+    },
+    "tone": {
+     "brightness": -0.15,
+     "warmth": 0.45,
+     "air": 0.1,
+     "presence": -0.1,
+     "mudCut": 0.3
+    },
+    "dynamics": {
+     "compression": 0.55,
+     "ratio": [
+      2,
+      3.5
+     ],
+     "attackMs": [
+      10,
+      30
+     ],
+     "releaseMs": [
+      100,
+      250
+     ]
+    },
+    "saturation": {
+     "amount": 0.15,
+     "mode": "Tube"
+    },
+    "layers": {
+     "dbl": 0.2,
+     "odn": 0.2
+    },
+    "space": {
+     "width": 0.45,
+     "reverb": 0.2,
+     "reverbSize": 0.3,
+     "predelayMs": 10,
+     "delay": 0.1,
+     "delayDiv": "1/4",
+     "delayFeedback": 0.2,
+     "pingPong": false,
+     "leadDry": 0.85
+    },
+    "insertOrder": [
+     "eq",
+     "comp",
+     "sat"
+    ],
+    "loudnessLufs": -18
+   },
+   "reference": "General bedroom/indie-pop production conventions."
+  },
+  {
+   "id": "lofi",
+   "name": "Lo-Fi",
+   "kind": "genre",
+   "aliases": [
+    "lo-fi",
+    "lofi",
+    "lo fi",
+    "tape",
+    "vintage"
+   ],
+   "genre": "Lo-Fi / Indie",
+   "characteristics": [
+    "Band-limited, warm, saturated tone",
+    "Narrow image",
+    "Natural pitch"
+   ],
+   "techniques": [
+    "Tape saturation before EQ",
+    "Rolled-off highs",
+    "Light compression"
+   ],
+   "targets": {
+    "tuning": {
+     "amount": 0.15,
+     "retuneMs": [
+      80,
+      200
+     ],
+     "flex": [
+      0.5,
+      0.9
+     ],
+     "humanize": [
+      0.4,
+      0.7
+     ],
+     "style": "Modern",
+     "naturalVibrato": true
+    },
+    "tone": {
+     "brightness": -0.5,
+     "warmth": 0.5,
+     "air": -0.5,
+     "presence": -0.1,
+     "mudCut": 0.2
+    },
+    "dynamics": {
+     "compression": 0.5,
+     "ratio": [
+      2,
+      4
+     ],
+     "attackMs": [
+      10,
+      30
+     ],
+     "releaseMs": [
+      100,
+      250
+     ]
+    },
+    "saturation": {
+     "amount": 0.65,
+     "mode": "Tape"
+    },
+    "layers": {},
+    "space": {
+     "width": 0.3,
+     "reverb": 0.25,
+     "reverbSize": 0.35,
+     "predelayMs": 10,
+     "delay": 0.15,
+     "delayDiv": "1/4",
+     "delayFeedback": 0.3,
+     "pingPong": false,
+     "leadDry": 0.75
+    },
+    "insertOrder": [
+     "sat",
+     "eq",
+     "comp"
+    ],
+    "loudnessLufs": -18
+   },
+   "reference": "General lo-fi production conventions."
+  },
+  {
+   "id": "rock",
+   "name": "Rock",
+   "kind": "genre",
+   "aliases": [
+    "rock",
+    "alt rock",
+    "alternative rock",
+    "punk"
+   ],
+   "genre": "Rock",
+   "characteristics": [
+    "Aggressive, dense lead",
+    "Minimal tuning",
+    "Saturation and firm compression",
+    "Slap delay"
+   ],
+   "techniques": [
+    "Pre-compression drive",
+    "Upper-mid presence",
+    "Short slap delay, small room"
+   ],
+   "targets": {
+    "tuning": {
+     "amount": 0.2,
+     "retuneMs": [
+      60,
+      150
+     ],
+     "flex": [
+      0.4,
+      0.8
+     ],
+     "humanize": [
+      0.3,
+      0.5
+     ],
+     "style": "Modern",
+     "naturalVibrato": true
+    },
+    "tone": {
+     "brightness": 0.2,
+     "warmth": 0.1,
+     "air": 0.0,
+     "presence": 0.5,
+     "mudCut": 0.6
+    },
+    "dynamics": {
+     "compression": 0.8,
+     "ratio": [
+      4,
+      8
+     ],
+     "attackMs": [
+      3,
+      10
+     ],
+     "releaseMs": [
+      50,
+      120
+     ]
+    },
+    "saturation": {
+     "amount": 0.55,
+     "mode": "Tube"
+    },
+    "layers": {
+     "dbl": 0.35
+    },
+    "space": {
+     "width": 0.5,
+     "reverb": 0.2,
+     "reverbSize": 0.35,
+     "predelayMs": 15,
+     "delay": 0.25,
+     "delayDiv": "1/16",
+     "delayFeedback": 0.15,
+     "pingPong": false,
+     "leadDry": 0.8
+    },
+    "insertOrder": [
+     "sat",
+     "comp",
+     "eq"
+    ],
+    "loudnessLufs": -15
+   },
+   "reference": "General rock vocal production conventions."
+  },
+  {
+   "id": "gospel",
+   "name": "Gospel / Soul Stack",
+   "kind": "genre",
+   "aliases": [
+    "gospel",
+    "soul",
+    "choir",
+    "church"
+   ],
+   "genre": "Gospel / Soul",
+   "characteristics": [
+    "Powerful, natural lead",
+    "Rich harmony stacks",
+    "Warm, roomy space"
+   ],
+   "techniques": [
+    "Natural tuning",
+    "Upper and lower harmonies + ensemble",
+    "Plate-style reverb"
+   ],
+   "targets": {
+    "tuning": {
+     "amount": 0.25,
+     "retuneMs": [
+      60,
+      150
+     ],
+     "flex": [
+      0.4,
+      0.7
+     ],
+     "humanize": [
+      0.3,
+      0.6
+     ],
+     "style": "Modern",
+     "naturalVibrato": true
+    },
+    "tone": {
+     "brightness": 0.1,
+     "warmth": 0.35,
+     "air": 0.3,
+     "presence": 0.2,
+     "mudCut": 0.4
+    },
+    "dynamics": {
+     "compression": 0.55,
+     "ratio": [
+      2.5,
+      4
+     ],
+     "attackMs": [
+      10,
+      25
+     ],
+     "releaseMs": [
+      80,
+      200
+     ]
+    },
+    "saturation": {
+     "amount": 0.15,
+     "mode": "Tube"
+    },
+    "layers": {
+     "hup": 0.45,
+     "hdn": 0.4,
+     "dbl": 0.3,
+     "choir": 0.35
+    },
+    "space": {
+     "width": 0.75,
+     "reverb": 0.45,
+     "reverbSize": 0.7,
+     "predelayMs": 30,
+     "delay": 0.1,
+     "delayDiv": "1/4",
+     "delayFeedback": 0.2,
+     "pingPong": false,
+     "leadDry": 0.55
+    },
+    "insertOrder": [
+     "eq",
+     "comp",
+     "sat"
+    ],
+    "loudnessLufs": -16
+   },
+   "reference": "General gospel/soul vocal arrangement conventions."
+  },
+  {
+   "id": "afrobeats",
+   "name": "Afrobeats",
+   "kind": "genre",
+   "aliases": [
+    "afrobeats",
+    "afrobeat",
+    "afro pop",
+    "afropop"
+   ],
+   "genre": "Afrobeats",
+   "characteristics": [
+    "Bright, smooth lead",
+    "Light-to-medium tuning",
+    "Rhythmic delays",
+    "Call-and-response doubles"
+   ],
+   "techniques": [
+    "Airy top, gentle compression",
+    "1/8 delays",
+    "Doubles + upper harmony"
+   ],
+   "targets": {
+    "tuning": {
+     "amount": 0.6,
+     "retuneMs": [
+      20,
+      50
+     ],
+     "flex": [
+      0.15,
+      0.4
+     ],
+     "humanize": [
+      0.2,
+      0.35
+     ],
+     "style": "Modern",
+     "naturalVibrato": true
+    },
+    "tone": {
+     "brightness": 0.35,
+     "warmth": 0.1,
+     "air": 0.45,
+     "presence": 0.2,
+     "mudCut": 0.5
+    },
+    "dynamics": {
+     "compression": 0.55,
+     "ratio": [
+      2.5,
+      4
+     ],
+     "attackMs": [
+      8,
+      20
+     ],
+     "releaseMs": [
+      80,
+      180
+     ]
+    },
+    "saturation": {
+     "amount": 0.15,
+     "mode": "Tape"
+    },
+    "layers": {
+     "dbl": 0.4,
+     "hup": 0.25
+    },
+    "space": {
+     "width": 0.65,
+     "reverb": 0.35,
+     "reverbSize": 0.5,
+     "predelayMs": 25,
+     "delay": 0.35,
+     "delayDiv": "1/8",
+     "delayFeedback": 0.35,
+     "pingPong": true,
+     "leadDry": 0.6
+    },
+    "insertOrder": [
+     "eq",
+     "comp",
+     "sat"
+    ],
+    "loudnessLufs": -15
+   },
+   "reference": "General afrobeats vocal production conventions."
+  },
+  {
+   "id": "country",
+   "name": "Country / Americana",
+   "kind": "genre",
+   "aliases": [
+    "country",
+    "americana",
+    "folk"
+   ],
+   "genre": "Country / Folk",
+   "characteristics": [
+    "Natural, present lead",
+    "Minimal tuning",
+    "Warm plate reverb"
+   ],
+   "techniques": [
+    "Natural vibrato, slow retune",
+    "Gentle compression",
+    "Warmth and presence"
+   ],
+   "targets": {
+    "tuning": {
+     "amount": 0.25,
+     "retuneMs": [
+      60,
+      150
+     ],
+     "flex": [
+      0.4,
+      0.7
+     ],
+     "humanize": [
+      0.3,
+      0.6
+     ],
+     "style": "Modern",
+     "naturalVibrato": true
+    },
+    "tone": {
+     "brightness": 0.15,
+     "warmth": 0.3,
+     "air": 0.25,
+     "presence": 0.3,
+     "mudCut": 0.5
+    },
+    "dynamics": {
+     "compression": 0.5,
+     "ratio": [
+      2,
+      3.5
+     ],
+     "attackMs": [
+      10,
+      25
+     ],
+     "releaseMs": [
+      80,
+      200
+     ]
+    },
+    "saturation": {
+     "amount": 0.15,
+     "mode": "Tube"
+    },
+    "layers": {
+     "dbl": 0.2,
+     "hup": 0.2
+    },
+    "space": {
+     "width": 0.5,
+     "reverb": 0.35,
+     "reverbSize": 0.55,
+     "predelayMs": 30,
+     "delay": 0.15,
+     "delayDiv": "1/8D",
+     "delayFeedback": 0.25,
+     "pingPong": false,
+     "leadDry": 0.65
+    },
+    "insertOrder": [
+     "eq",
+     "comp",
+     "sat"
+    ],
+    "loudnessLufs": -16
+   },
+   "reference": "General country/folk vocal production conventions."
+  },
+  {
+   "id": "hyperpop",
+   "name": "Hyperpop",
+   "kind": "genre",
+   "aliases": [
+    "hyperpop",
+    "glitch pop",
+    "digicore"
+   ],
+   "genre": "Hyperpop",
+   "characteristics": [
+    "Extreme, robotic tuning",
+    "Bright, compressed",
+    "Octave layers",
+    "Wide and wet"
+   ],
+   "techniques": [
+    "0 ms retune, Classic style",
+    "Octave-up layer",
+    "Heavy saturation"
+   ],
+   "targets": {
+    "tuning": {
+     "amount": 1.0,
+     "retuneMs": [
+      0,
+      5
+     ],
+     "flex": [
+      0,
+      0
+     ],
+     "humanize": [
+      0,
+      0
+     ],
+     "style": "Classic",
+     "naturalVibrato": false
+    },
+    "tone": {
+     "brightness": 0.6,
+     "warmth": -0.1,
+     "air": 0.6,
+     "presence": 0.4,
+     "mudCut": 0.7
+    },
+    "dynamics": {
+     "compression": 0.85,
+     "ratio": [
+      5,
+      10
+     ],
+     "attackMs": [
+      1,
+      5
+     ],
+     "releaseMs": [
+      40,
+      90
+     ]
+    },
+    "saturation": {
+     "amount": 0.6,
+     "mode": "Tape"
+    },
+    "layers": {
+     "dbl": 0.4,
+     "oup": 0.35
+    },
+    "space": {
+     "width": 0.85,
+     "reverb": 0.4,
+     "reverbSize": 0.6,
+     "predelayMs": 20,
+     "delay": 0.35,
+     "delayDiv": "1/8",
+     "delayFeedback": 0.35,
+     "pingPong": true,
+     "leadDry": 0.5
+    },
+    "insertOrder": [
+     "eq",
+     "sat",
+     "comp"
+    ],
+    "loudnessLufs": -14
+   },
+   "reference": "General hyperpop production conventions."
+  },
+  {
+   "id": "travis-scott",
+   "name": "Travis Scott-style production",
+   "kind": "artist",
+   "aliases": [
+    "travis scott",
+    "travis"
+   ],
+   "genre": "Melodic trap / psychedelic rap",
+   "characteristics": [
+    "Melodic trap vocal production",
+    "Expressive, audible pitch correction",
+    "Atmospheric vocal textures",
+    "Creative vocal layering",
+    "Formant-preserved octave layers",
+    "Harmonic saturation",
+    "Wide stereo doubles",
+    "Atmospheric reverbs",
+    "Tempo-synchronized delays",
+    "Contrasting dry lead and expansive background vocals"
+   ],
+   "techniques": [
+    "Fast retune, no natural vibrato",
+    "Tube saturation",
+    "Stereo doubles + octave-down + atmos layer",
+    "Long dark reverb on layers",
+    "Dotted-quarter ping-pong delay"
+   ],
+   "targets": {
+    "tuning": {
+     "amount": 0.9,
+     "retuneMs": [
+      3,
+      18
+     ],
+     "flex": [
+      0,
+      0.1
+     ],
+     "humanize": [
+      0,
+      0.1
+     ],
+     "style": "Modern",
+     "naturalVibrato": false
+    },
+    "tone": {
+     "brightness": -0.05,
+     "warmth": 0.2,
+     "air": 0.25,
+     "presence": 0.15,
+     "mudCut": 0.6
+    },
+    "dynamics": {
+     "compression": 0.7,
+     "ratio": [
+      3,
+      6
+     ],
+     "attackMs": [
+      3,
+      10
+     ],
+     "releaseMs": [
+      60,
+      140
+     ]
+    },
+    "saturation": {
+     "amount": 0.5,
+     "mode": "Tube"
+    },
+    "layers": {
+     "dbl": 0.6,
+     "odn": 0.3,
+     "atm": 0.45
+    },
+    "space": {
+     "width": 0.85,
+     "reverb": 0.6,
+     "reverbSize": 0.85,
+     "predelayMs": 45,
+     "delay": 0.45,
+     "delayDiv": "1/4D",
+     "delayFeedback": 0.45,
+     "pingPong": true,
+     "leadDry": 0.65
+    },
+    "insertOrder": [
+     "eq",
+     "comp",
+     "sat"
+    ],
+    "loudnessLufs": -16
+   },
+   "reference": "Production characteristics commonly described for this artist's released vocals, expressed as techniques. Voice identity is never modelled.",
+   "basedOn": [
+    "melodic-trap"
+   ]
+  },
+  {
+   "id": "the-weeknd",
+   "name": "The Weeknd-style production",
+   "kind": "artist",
+   "aliases": [
+    "the weeknd",
+    "weeknd"
+   ],
+   "genre": "Synth-pop / R&B",
+   "characteristics": [
+    "Bright, airy lead",
+    "Moderate, musical tuning",
+    "Lush harmony stacks",
+    "Big reverb and dotted delays"
+   ],
+   "techniques": [
+    "Air lift with controlled sibilance",
+    "Smooth compression",
+    "Upper harmony + doubles",
+    "Large reverb, 1/8 dotted delay"
+   ],
+   "targets": {
+    "tuning": {
+     "amount": 0.6,
+     "retuneMs": [
+      20,
+      45
+     ],
+     "flex": [
+      0.15,
+      0.35
+     ],
+     "humanize": [
+      0.15,
+      0.3
+     ],
+     "style": "Modern",
+     "naturalVibrato": true
+    },
+    "tone": {
+     "brightness": 0.4,
+     "warmth": 0.05,
+     "air": 0.6,
+     "presence": 0.2,
+     "mudCut": 0.6
+    },
+    "dynamics": {
+     "compression": 0.6,
+     "ratio": [
+      3,
+      4
+     ],
+     "attackMs": [
+      8,
+      20
+     ],
+     "releaseMs": [
+      80,
+      180
+     ]
+    },
+    "saturation": {
+     "amount": 0.15,
+     "mode": "Tape"
+    },
+    "layers": {
+     "dbl": 0.4,
+     "hup": 0.35,
+     "oup": 0.15
+    },
+    "space": {
+     "width": 0.8,
+     "reverb": 0.6,
+     "reverbSize": 0.8,
+     "predelayMs": 40,
+     "delay": 0.35,
+     "delayDiv": "1/8D",
+     "delayFeedback": 0.35,
+     "pingPong": true,
+     "leadDry": 0.45
+    },
+    "insertOrder": [
+     "eq",
+     "comp",
+     "sat"
+    ],
+    "loudnessLufs": -16
+   },
+   "reference": "Production characteristics commonly described for this artist's released vocals, expressed as techniques. Voice identity is never modelled.",
+   "basedOn": [
+    "synth-pop"
+   ]
+  },
+  {
+   "id": "billie-eilish",
+   "name": "Billie Eilish-style production",
+   "kind": "artist",
+   "aliases": [
+    "billie eilish",
+    "billie"
+   ],
+   "genre": "Bedroom / alt pop",
+   "characteristics": [
+    "Close, intimate, quiet lead",
+    "Natural tuning",
+    "Warm low-mids",
+    "Small, dark ambience",
+    "Whispered octave-down texture"
+   ],
+   "techniques": [
+    "Gentle compression",
+    "Warmth, softened top",
+    "Subtle octave-down + doubles"
+   ],
+   "targets": {
+    "tuning": {
+     "amount": 0.25,
+     "retuneMs": [
+      60,
+      140
+     ],
+     "flex": [
+      0.45,
+      0.75
+     ],
+     "humanize": [
+      0.35,
+      0.6
+     ],
+     "style": "Modern",
+     "naturalVibrato": true
+    },
+    "tone": {
+     "brightness": -0.2,
+     "warmth": 0.5,
+     "air": 0.15,
+     "presence": -0.15,
+     "mudCut": 0.25
+    },
+    "dynamics": {
+     "compression": 0.55,
+     "ratio": [
+      2,
+      3.5
+     ],
+     "attackMs": [
+      10,
+      30
+     ],
+     "releaseMs": [
+      100,
+      250
+     ]
+    },
+    "saturation": {
+     "amount": 0.12,
+     "mode": "Tube"
+    },
+    "layers": {
+     "dbl": 0.2,
+     "odn": 0.25
+    },
+    "space": {
+     "width": 0.4,
+     "reverb": 0.2,
+     "reverbSize": 0.3,
+     "predelayMs": 10,
+     "delay": 0.08,
+     "delayDiv": "1/4",
+     "delayFeedback": 0.2,
+     "pingPong": false,
+     "leadDry": 0.85
+    },
+    "insertOrder": [
+     "eq",
+     "comp",
+     "sat"
+    ],
+    "loudnessLufs": -19
+   },
+   "reference": "Production characteristics commonly described for this artist's released vocals, expressed as techniques. Voice identity is never modelled.",
+   "basedOn": [
+    "bedroom-pop"
+   ]
+  },
+  {
+   "id": "drake",
+   "name": "Drake-style production",
+   "kind": "artist",
+   "aliases": [
+    "drake"
+   ],
+   "genre": "Melodic rap / R&B",
+   "characteristics": [
+    "Dark, warm, close lead",
+    "Moderate tuning",
+    "Mostly dry with subtle space",
+    "Sparse layering"
+   ],
+   "techniques": [
+    "Darker top end",
+    "Medium compression",
+    "Minimal layers, short reverb"
+   ],
+   "targets": {
+    "tuning": {
+     "amount": 0.5,
+     "retuneMs": [
+      25,
+      60
+     ],
+     "flex": [
+      0.25,
+      0.45
+     ],
+     "humanize": [
+      0.2,
+      0.4
+     ],
+     "style": "Modern",
+     "naturalVibrato": true
+    },
+    "tone": {
+     "brightness": -0.3,
+     "warmth": 0.35,
+     "air": -0.05,
+     "presence": 0.05,
+     "mudCut": 0.45
+    },
+    "dynamics": {
+     "compression": 0.6,
+     "ratio": [
+      3,
+      4
+     ],
+     "attackMs": [
+      8,
+      20
+     ],
+     "releaseMs": [
+      80,
+      180
+     ]
+    },
+    "saturation": {
+     "amount": 0.2,
+     "mode": "Tube"
+    },
+    "layers": {
+     "dbl": 0.2
+    },
+    "space": {
+     "width": 0.45,
+     "reverb": 0.25,
+     "reverbSize": 0.45,
+     "predelayMs": 25,
+     "delay": 0.15,
+     "delayDiv": "1/4",
+     "delayFeedback": 0.25,
+     "pingPong": false,
+     "leadDry": 0.8
+    },
+    "insertOrder": [
+     "eq",
+     "comp",
+     "sat"
+    ],
+    "loudnessLufs": -16
+   },
+   "reference": "Production characteristics commonly described for this artist's released vocals, expressed as techniques. Voice identity is never modelled.",
+   "basedOn": [
+    "modern-rnb"
+   ]
+  },
+  {
+   "id": "post-malone",
+   "name": "Post Malone-style production",
+   "kind": "artist",
+   "aliases": [
+    "post malone",
+    "posty"
+   ],
+   "genre": "Pop / melodic rap",
+   "characteristics": [
+    "Tuned, slightly gritty lead",
+    "Doubles for width",
+    "Medium reverb, slap delay"
+   ],
+   "techniques": [
+    "Fast-medium retune",
+    "Tape saturation",
+    "Stereo doubles"
+   ],
+   "targets": {
+    "tuning": {
+     "amount": 0.75,
+     "retuneMs": [
+      10,
+      30
+     ],
+     "flex": [
+      0.05,
+      0.25
+     ],
+     "humanize": [
+      0.1,
+      0.25
+     ],
+     "style": "Modern",
+     "naturalVibrato": false
+    },
+    "tone": {
+     "brightness": 0.15,
+     "warmth": 0.2,
+     "air": 0.3,
+     "presence": 0.3,
+     "mudCut": 0.55
+    },
+    "dynamics": {
+     "compression": 0.7,
+     "ratio": [
+      3,
+      6
+     ],
+     "attackMs": [
+      5,
+      12
+     ],
+     "releaseMs": [
+      60,
+      140
+     ]
+    },
+    "saturation": {
+     "amount": 0.4,
+     "mode": "Tape"
+    },
+    "layers": {
+     "dbl": 0.5
+    },
+    "space": {
+     "width": 0.7,
+     "reverb": 0.4,
+     "reverbSize": 0.55,
+     "predelayMs": 30,
+     "delay": 0.3,
+     "delayDiv": "1/8",
+     "delayFeedback": 0.3,
+     "pingPong": true,
+     "leadDry": 0.6
+    },
+    "insertOrder": [
+     "eq",
+     "comp",
+     "sat"
+    ],
+    "loudnessLufs": -15
+   },
+   "reference": "Production characteristics commonly described for this artist's released vocals, expressed as techniques. Voice identity is never modelled.",
+   "basedOn": [
+    "pop",
+    "melodic-trap"
+   ]
+  },
+  {
+   "id": "ariana-grande",
+   "name": "Ariana Grande-style production",
+   "kind": "artist",
+   "aliases": [
+    "ariana grande",
+    "ariana"
+   ],
+   "genre": "Pop / R&B",
+   "characteristics": [
+    "Bright, airy, polished lead",
+    "Tight tuning that keeps vibrato",
+    "Dense harmony stacks",
+    "Wide, lush space"
+   ],
+   "techniques": [
+    "Air + presence lift with de-essing",
+    "Polished compression",
+    "Upper/lower harmonies + doubles"
+   ],
+   "targets": {
+    "tuning": {
+     "amount": 0.65,
+     "retuneMs": [
+      15,
+      40
+     ],
+     "flex": [
+      0.1,
+      0.3
+     ],
+     "humanize": [
+      0.15,
+      0.3
+     ],
+     "style": "Modern",
+     "naturalVibrato": true
+    },
+    "tone": {
+     "brightness": 0.5,
+     "warmth": 0.0,
+     "air": 0.65,
+     "presence": 0.3,
+     "mudCut": 0.6
+    },
+    "dynamics": {
+     "compression": 0.7,
+     "ratio": [
+      3,
+      5
+     ],
+     "attackMs": [
+      5,
+      15
+     ],
+     "releaseMs": [
+      60,
+      150
+     ]
+    },
+    "saturation": {
+     "amount": 0.1,
+     "mode": "Tape"
+    },
+    "layers": {
+     "dbl": 0.45,
+     "hup": 0.4,
+     "hdn": 0.3,
+     "choir": 0.2
+    },
+    "space": {
+     "width": 0.85,
+     "reverb": 0.5,
+     "reverbSize": 0.7,
+     "predelayMs": 35,
+     "delay": 0.25,
+     "delayDiv": "1/8D",
+     "delayFeedback": 0.3,
+     "pingPong": true,
+     "leadDry": 0.5
+    },
+    "insertOrder": [
+     "eq",
+     "comp",
+     "sat"
+    ],
+    "loudnessLufs": -15
+   },
+   "reference": "Production characteristics commonly described for this artist's released vocals, expressed as techniques. Voice identity is never modelled.",
+   "basedOn": [
+    "pop",
+    "modern-rnb"
+   ]
+  },
+  {
+   "id": "future",
+   "name": "Future-style production",
+   "kind": "artist",
+   "aliases": [
+    "future"
+   ],
+   "genre": "Trap",
+   "characteristics": [
+    "Heavily tuned, robotic-leaning lead",
+    "Dark tone",
+    "Delay throws"
+   ],
+   "techniques": [
+    "0-10 ms retune, no vibrato",
+    "Saturation",
+    "1/4 dotted delay, dark reverb"
+   ],
+   "targets": {
+    "tuning": {
+     "amount": 0.95,
+     "retuneMs": [
+      0,
+      10
+     ],
+     "flex": [
+      0,
+      0.05
+     ],
+     "humanize": [
+      0,
+      0.05
+     ],
+     "style": "Modern",
+     "naturalVibrato": false
+    },
+    "tone": {
+     "brightness": -0.2,
+     "warmth": 0.2,
+     "air": 0.1,
+     "presence": 0.2,
+     "mudCut": 0.6
+    },
+    "dynamics": {
+     "compression": 0.75,
+     "ratio": [
+      4,
+      6
+     ],
+     "attackMs": [
+      3,
+      8
+     ],
+     "releaseMs": [
+      50,
+      120
+     ]
+    },
+    "saturation": {
+     "amount": 0.5,
+     "mode": "Tube"
+    },
+    "layers": {
+     "dbl": 0.35,
+     "atm": 0.25
+    },
+    "space": {
+     "width": 0.6,
+     "reverb": 0.4,
+     "reverbSize": 0.7,
+     "predelayMs": 30,
+     "delay": 0.45,
+     "delayDiv": "1/4D",
+     "delayFeedback": 0.4,
+     "pingPong": true,
+     "leadDry": 0.7
+    },
+    "insertOrder": [
+     "eq",
+     "comp",
+     "sat"
+    ],
+    "loudnessLufs": -15
+   },
+   "reference": "Production characteristics commonly described for this artist's released vocals, expressed as techniques. Voice identity is never modelled.",
+   "basedOn": [
+    "trap"
+   ]
+  },
+  {
+   "id": "sza",
+   "name": "SZA-style production",
+   "kind": "artist",
+   "aliases": [
+    "sza"
+   ],
+   "genre": "Alternative R&B",
+   "characteristics": [
+    "Natural, expressive tuning",
+    "Warm and airy",
+    "Soft stacked harmonies"
+   ],
+   "techniques": [
+    "Flex-Tune heavy, natural vibrato",
+    "Gentle compression",
+    "Harmonies + doubles, airy reverb"
+   ],
+   "targets": {
+    "tuning": {
+     "amount": 0.45,
+     "retuneMs": [
+      35,
+      80
+     ],
+     "flex": [
+      0.35,
+      0.6
+     ],
+     "humanize": [
+      0.25,
+      0.45
+     ],
+     "style": "Modern",
+     "naturalVibrato": true
+    },
+    "tone": {
+     "brightness": 0.2,
+     "warmth": 0.35,
+     "air": 0.5,
+     "presence": 0.05,
+     "mudCut": 0.45
+    },
+    "dynamics": {
+     "compression": 0.55,
+     "ratio": [
+      2.5,
+      4
+     ],
+     "attackMs": [
+      10,
+      25
+     ],
+     "releaseMs": [
+      80,
+      200
+     ]
+    },
+    "saturation": {
+     "amount": 0.15,
+     "mode": "Tube"
+    },
+    "layers": {
+     "dbl": 0.3,
+     "hup": 0.3,
+     "hdn": 0.2
+    },
+    "space": {
+     "width": 0.7,
+     "reverb": 0.45,
+     "reverbSize": 0.65,
+     "predelayMs": 35,
+     "delay": 0.25,
+     "delayDiv": "1/8D",
+     "delayFeedback": 0.3,
+     "pingPong": true,
+     "leadDry": 0.55
+    },
+    "insertOrder": [
+     "eq",
+     "comp",
+     "sat"
+    ],
+    "loudnessLufs": -17
+   },
+   "reference": "Production characteristics commonly described for this artist's released vocals, expressed as techniques. Voice identity is never modelled.",
+   "basedOn": [
+    "modern-rnb"
+   ]
+  },
+  {
+   "id": "bon-iver",
+   "name": "Bon Iver-style production",
+   "kind": "artist",
+   "aliases": [
+    "bon iver"
+   ],
+   "genre": "Indie / folk",
+   "characteristics": [
+    "Dense harmonized vocal stacks",
+    "Octave layers",
+    "Big, washy ambience"
+   ],
+   "techniques": [
+    "Harmonies above and below + octave layers",
+    "Natural lead tuning",
+    "Large reverb"
+   ],
+   "targets": {
+    "tuning": {
+     "amount": 0.5,
+     "retuneMs": [
+      20,
+      60
+     ],
+     "flex": [
+      0.2,
+      0.45
+     ],
+     "humanize": [
+      0.2,
+      0.4
+     ],
+     "style": "Modern",
+     "naturalVibrato": true
+    },
+    "tone": {
+     "brightness": 0.0,
+     "warmth": 0.35,
+     "air": 0.3,
+     "presence": 0.0,
+     "mudCut": 0.5
+    },
+    "dynamics": {
+     "compression": 0.55,
+     "ratio": [
+      2.5,
+      4
+     ],
+     "attackMs": [
+      10,
+      25
+     ],
+     "releaseMs": [
+      80,
+      200
+     ]
+    },
+    "saturation": {
+     "amount": 0.25,
+     "mode": "Tape"
+    },
+    "layers": {
+     "hup": 0.45,
+     "hdn": 0.45,
+     "oup": 0.3,
+     "odn": 0.3,
+     "atm": 0.35
+    },
+    "space": {
+     "width": 0.9,
+     "reverb": 0.65,
+     "reverbSize": 0.9,
+     "predelayMs": 30,
+     "delay": 0.2,
+     "delayDiv": "1/4",
+     "delayFeedback": 0.3,
+     "pingPong": true,
+     "leadDry": 0.4
+    },
+    "insertOrder": [
+     "eq",
+     "comp",
+     "sat"
+    ],
+    "loudnessLufs": -17
+   },
+   "reference": "Production characteristics commonly described for this artist's released vocals, expressed as techniques. Voice identity is never modelled.",
+   "basedOn": [
+    "gospel"
+   ]
+  },
+  {
+   "id": "t-pain",
+   "name": "T-Pain-style production",
+   "kind": "artist",
+   "aliases": [
+    "t-pain",
+    "t pain",
+    "tpain"
+   ],
+   "genre": "R&B / hip-hop",
+   "characteristics": [
+    "Hard-tuned, stepped pitch correction",
+    "Bright, upfront lead",
+    "Doubles"
+   ],
+   "techniques": [
+    "0 ms retune, Classic style",
+    "Presence lift",
+    "Doubles + short reverb"
+   ],
+   "targets": {
+    "tuning": {
+     "amount": 1.0,
+     "retuneMs": [
+      0,
+      3
+     ],
+     "flex": [
+      0,
+      0
+     ],
+     "humanize": [
+      0,
+      0
+     ],
+     "style": "Classic",
+     "naturalVibrato": false
+    },
+    "tone": {
+     "brightness": 0.35,
+     "warmth": 0.05,
+     "air": 0.35,
+     "presence": 0.35,
+     "mudCut": 0.6
+    },
+    "dynamics": {
+     "compression": 0.7,
+     "ratio": [
+      3,
+      6
+     ],
+     "attackMs": [
+      5,
+      12
+     ],
+     "releaseMs": [
+      60,
+      140
+     ]
+    },
+    "saturation": {
+     "amount": 0.2,
+     "mode": "Tape"
+    },
+    "layers": {
+     "dbl": 0.45
+    },
+    "space": {
+     "width": 0.65,
+     "reverb": 0.3,
+     "reverbSize": 0.45,
+     "predelayMs": 25,
+     "delay": 0.2,
+     "delayDiv": "1/8",
+     "delayFeedback": 0.25,
+     "pingPong": true,
+     "leadDry": 0.65
+    },
+    "insertOrder": [
+     "eq",
+     "comp",
+     "sat"
+    ],
+    "loudnessLufs": -15
+   },
+   "reference": "Production characteristics commonly described for this artist's released vocals, expressed as techniques. Voice identity is never modelled.",
+   "basedOn": [
+    "modern-rnb"
+   ]
+  },
+  {
+   "id": "adele",
+   "name": "Adele-style production",
+   "kind": "artist",
+   "aliases": [
+    "adele"
+   ],
+   "genre": "Soul pop",
+   "characteristics": [
+    "Powerful, natural lead",
+    "Minimal tuning",
+    "Warm, present",
+    "Plate-style reverb"
+   ],
+   "techniques": [
+    "Slow retune, natural vibrato",
+    "Firm but transparent compression",
+    "Warmth + presence"
+   ],
+   "targets": {
+    "tuning": {
+     "amount": 0.2,
+     "retuneMs": [
+      70,
+      160
+     ],
+     "flex": [
+      0.45,
+      0.75
+     ],
+     "humanize": [
+      0.35,
+      0.6
+     ],
+     "style": "Modern",
+     "naturalVibrato": true
+    },
+    "tone": {
+     "brightness": 0.1,
+     "warmth": 0.4,
+     "air": 0.25,
+     "presence": 0.3,
+     "mudCut": 0.45
+    },
+    "dynamics": {
+     "compression": 0.65,
+     "ratio": [
+      3,
+      4.5
+     ],
+     "attackMs": [
+      8,
+      20
+     ],
+     "releaseMs": [
+      80,
+      200
+     ]
+    },
+    "saturation": {
+     "amount": 0.15,
+     "mode": "Tube"
+    },
+    "layers": {},
+    "space": {
+     "width": 0.5,
+     "reverb": 0.4,
+     "reverbSize": 0.6,
+     "predelayMs": 35,
+     "delay": 0.1,
+     "delayDiv": "1/4",
+     "delayFeedback": 0.2,
+     "pingPong": false,
+     "leadDry": 0.6
+    },
+    "insertOrder": [
+     "eq",
+     "comp",
+     "sat"
+    ],
+    "loudnessLufs": -16
+   },
+   "reference": "Production characteristics commonly described for this artist's released vocals, expressed as techniques. Voice identity is never modelled.",
+   "basedOn": [
+    "gospel"
+   ]
+  },
+  {
+   "id": "song-goosebumps",
+   "name": "Song: Goosebumps (Travis Scott)",
+   "kind": "song",
+   "aliases": [
+    "goosebumps"
+   ],
+   "genre": "Melodic trap",
+   "characteristics": [
+    "See Travis Scott-style production"
+   ],
+   "techniques": [],
+   "targets": {},
+   "reference": "Song reference resolved to its artist/genre production profile.",
+   "basedOn": [
+    "travis-scott"
+   ]
+  },
+  {
+   "id": "song-blinding-lights",
+   "name": "Song: Blinding Lights (The Weeknd)",
+   "kind": "song",
+   "aliases": [
+    "blinding lights"
+   ],
+   "genre": "Synth-pop",
+   "characteristics": [
+    "See The Weeknd-style production"
+   ],
+   "techniques": [],
+   "targets": {},
+   "reference": "Song reference resolved to its artist/genre production profile.",
+   "basedOn": [
+    "the-weeknd",
+    "synth-pop"
+   ]
+  }
+ ],
+ "descriptors": [
+  {
+   "id": "darker",
+   "aliases": [
+    "darker",
+    "dark",
+    "moody",
+    "less bright",
+    "duller"
+   ],
+   "kind": "adjective",
+   "deltas": {
+    "tone.brightness": -0.3,
+    "tone.air": -0.25,
+    "layers.tone": -0.2
+   },
+   "note": ""
+  },
+  {
+   "id": "brighter",
+   "aliases": [
+    "brighter",
+    "bright",
+    "crisp",
+    "crisper",
+    "shinier",
+    "shiny"
+   ],
+   "kind": "adjective",
+   "deltas": {
+    "tone.brightness": 0.3,
+    "tone.air": 0.25,
+    "layers.tone": 0.15
+   },
+   "note": ""
+  },
+  {
+   "id": "warmer",
+   "aliases": [
+    "warmer",
+    "warm",
+    "fuller",
+    "thicker"
+   ],
+   "kind": "adjective",
+   "deltas": {
+    "tone.warmth": 0.3,
+    "tone.mudCut": -0.1,
+    "saturation.amount": 0.08
+   },
+   "note": ""
+  },
+  {
+   "id": "airy",
+   "aliases": [
+    "airy",
+    "airier",
+    "breathy",
+    "more air"
+   ],
+   "kind": "adjective",
+   "deltas": {
+    "tone.air": 0.35
+   },
+   "note": ""
+  },
+  {
+   "id": "wider",
+   "aliases": [
+    "wider",
+    "wide",
+    "bigger stereo",
+    "more stereo",
+    "spread"
+   ],
+   "kind": "adjective",
+   "deltas": {
+    "space.width": 0.2,
+    "layers.dbl": 0.12
+   },
+   "note": ""
+  },
+  {
+   "id": "narrower",
+   "aliases": [
+    "narrower",
+    "narrow",
+    "mono",
+    "centered",
+    "more centered"
+   ],
+   "kind": "adjective",
+   "deltas": {
+    "space.width": -0.25
+   },
+   "note": ""
+  },
+  {
+   "id": "atmospheric",
+   "aliases": [
+    "atmospheric",
+    "spacious",
+    "ambient",
+    "dreamy",
+    "ethereal",
+    "washed"
+   ],
+   "kind": "adjective",
+   "deltas": {
+    "space.reverb": 0.2,
+    "space.reverbSize": 0.15,
+    "layers.atm": 0.3
+   },
+   "note": ""
+  },
+  {
+   "id": "drier",
+   "aliases": [
+    "drier",
+    "dry",
+    "dryer",
+    "less wet",
+    "less reverb",
+    "reduce the reverb",
+    "reduce reverb",
+    "lower the reverb"
+   ],
+   "kind": "adjective",
+   "deltas": {
+    "space.reverb": -0.2,
+    "space.delay": -0.1
+   },
+   "note": ""
+  },
+  {
+   "id": "wetter",
+   "aliases": [
+    "wetter",
+    "wet",
+    "more reverb",
+    "more space",
+    "more echo"
+   ],
+   "kind": "adjective",
+   "deltas": {
+    "space.reverb": 0.2
+   },
+   "note": ""
+  },
+  {
+   "id": "more-delay",
+   "aliases": [
+    "more delay",
+    "delay throws",
+    "more delays",
+    "add delay"
+   ],
+   "kind": "adjective",
+   "deltas": {
+    "space.delay": 0.2
+   },
+   "note": ""
+  },
+  {
+   "id": "less-delay",
+   "aliases": [
+    "less delay",
+    "reduce the delay",
+    "reduce delay",
+    "no delay"
+   ],
+   "kind": "adjective",
+   "deltas": {
+    "space.delay": -0.25
+   },
+   "note": ""
+  },
+  {
+   "id": "upfront",
+   "aliases": [
+    "upfront",
+    "up front",
+    "in your face",
+    "more present",
+    "closer",
+    "forward"
+   ],
+   "kind": "adjective",
+   "deltas": {
+    "tone.presence": 0.25,
+    "dynamics.compression": 0.1,
+    "space.leadDry": 0.2,
+    "space.reverb": -0.1
+   },
+   "note": ""
+  },
+  {
+   "id": "intimate",
+   "aliases": [
+    "intimate",
+    "close",
+    "personal",
+    "whisper",
+    "softer"
+   ],
+   "kind": "adjective",
+   "deltas": {
+    "space.reverb": -0.15,
+    "space.leadDry": 0.25,
+    "tone.warmth": 0.15,
+    "dynamics.compression": 0.05
+   },
+   "note": ""
+  },
+  {
+   "id": "aggressive",
+   "aliases": [
+    "aggressive",
+    "harder",
+    "edgier",
+    "gritty",
+    "grittier",
+    "raw",
+    "punchier",
+    "punchy"
+   ],
+   "kind": "adjective",
+   "deltas": {
+    "saturation.amount": 0.25,
+    "dynamics.compression": 0.2,
+    "tone.presence": 0.2
+   },
+   "note": ""
+  },
+  {
+   "id": "smoother",
+   "aliases": [
+    "smoother",
+    "smooth",
+    "polished",
+    "silky",
+    "glossy",
+    "clean"
+   ],
+   "kind": "adjective",
+   "deltas": {
+    "saturation.amount": -0.15,
+    "tone.presence": -0.1,
+    "dynamics.compression": 0.05,
+    "tone.air": 0.1
+   },
+   "note": ""
+  },
+  {
+   "id": "natural",
+   "aliases": [
+    "natural",
+    "preserve its natural character",
+    "natural character",
+    "transparent",
+    "organic",
+    "less processed"
+   ],
+   "kind": "adjective",
+   "deltas": {
+    "tuning.amount": -0.25,
+    "saturation.amount": -0.15,
+    "dynamics.compression": -0.1
+   },
+   "note": ""
+  },
+  {
+   "id": "more-tuning",
+   "aliases": [
+    "more tuning",
+    "more autotune",
+    "more auto-tune",
+    "more pitch correction",
+    "harder tuning",
+    "hard tune",
+    "robotic",
+    "t-pain effect"
+   ],
+   "kind": "adjective",
+   "deltas": {
+    "tuning.amount": 0.25
+   },
+   "note": ""
+  },
+  {
+   "id": "less-tuning",
+   "aliases": [
+    "less tuning",
+    "less autotune",
+    "less auto-tune",
+    "less pitch correction",
+    "softer tuning",
+    "subtle tuning"
+   ],
+   "kind": "adjective",
+   "deltas": {
+    "tuning.amount": -0.25
+   },
+   "note": ""
+  },
+  {
+   "id": "more-compression",
+   "aliases": [
+    "more compression",
+    "more compressed",
+    "squashed",
+    "more controlled",
+    "more consistent"
+   ],
+   "kind": "adjective",
+   "deltas": {
+    "dynamics.compression": 0.2
+   },
+   "note": ""
+  },
+  {
+   "id": "less-compression",
+   "aliases": [
+    "less compression",
+    "more dynamic",
+    "more dynamics",
+    "less squashed"
+   ],
+   "kind": "adjective",
+   "deltas": {
+    "dynamics.compression": -0.2
+   },
+   "note": ""
+  },
+  {
+   "id": "saturated",
+   "aliases": [
+    "saturated",
+    "distorted",
+    "more saturation",
+    "more grit",
+    "more drive"
+   ],
+   "kind": "adjective",
+   "deltas": {
+    "saturation.amount": 0.25
+   },
+   "note": ""
+  },
+  {
+   "id": "harmonies",
+   "aliases": [
+    "harmonies",
+    "harmony",
+    "layered melodic background vocals",
+    "background harmonies",
+    "stacked harmonies",
+    "stack",
+    "stacks",
+    "stacked"
+   ],
+   "kind": "adjective",
+   "deltas": {
+    "layers.hup": 0.35,
+    "layers.hdn": 0.3
+   },
+   "note": ""
+  },
+  {
+   "id": "doubles",
+   "aliases": [
+    "doubles",
+    "double",
+    "doubled",
+    "double tracked"
+   ],
+   "kind": "adjective",
+   "deltas": {
+    "layers.dbl": 0.35
+   },
+   "note": ""
+  },
+  {
+   "id": "octave",
+   "aliases": [
+    "octave",
+    "octave layer",
+    "octaves",
+    "octave down",
+    "deeper layer"
+   ],
+   "kind": "adjective",
+   "deltas": {
+    "layers.odn": 0.3
+   },
+   "note": ""
+  },
+  {
+   "id": "lofi-desc",
+   "aliases": [
+    "telephone",
+    "radio",
+    "lo-fi sound",
+    "lofi sound"
+   ],
+   "kind": "adjective",
+   "deltas": {
+    "tone.brightness": -0.4,
+    "tone.air": -0.4,
+    "saturation.amount": 0.3,
+    "space.width": -0.2
+   },
+   "note": ""
+  },
+  {
+   "id": "lead-drier",
+   "aliases": [
+    "lead vocal drier",
+    "lead drier",
+    "drier lead",
+    "dry lead"
+   ],
+   "kind": "adjective",
+   "deltas": {
+    "space.leadDry": 0.3
+   },
+   "note": "",
+   "scope": "lead"
+  },
+  {
+   "id": "layers-darker",
+   "aliases": [
+    "background vocals darker",
+    "backing vocals darker",
+    "darker background vocals",
+    "darker bvs",
+    "layers darker"
+   ],
+   "kind": "adjective",
+   "deltas": {
+    "layers.tone": -0.35
+   },
+   "note": "",
+   "scope": "layers"
+  },
+  {
+   "id": "layers-brighter",
+   "aliases": [
+    "background vocals brighter",
+    "brighter background vocals",
+    "layers brighter"
+   ],
+   "kind": "adjective",
+   "deltas": {
+    "layers.tone": 0.3
+   },
+   "note": "",
+   "scope": "layers"
+  },
+  {
+   "id": "layers-louder",
+   "aliases": [
+    "louder background vocals",
+    "background vocals louder",
+    "more background vocals",
+    "more layers"
+   ],
+   "kind": "adjective",
+   "deltas": {
+    "layers.level": 0.2
+   },
+   "note": "",
+   "scope": "layers"
+  },
+  {
+   "id": "layers-quieter",
+   "aliases": [
+    "quieter background vocals",
+    "background vocals quieter",
+    "less background vocals",
+    "fewer layers",
+    "less layers"
+   ],
+   "kind": "adjective",
+   "deltas": {
+    "layers.level": -0.2
+   },
+   "note": "",
+   "scope": "layers"
+  },
+  {
+   "id": "louder",
+   "aliases": [
+    "louder",
+    "more level"
+   ],
+   "kind": "adjective",
+   "deltas": {
+    "output.loudness": 2.0
+   },
+   "note": ""
+  },
+  {
+   "id": "quieter",
+   "aliases": [
+    "quieter",
+    "less loud",
+    "softer level"
+   ],
+   "kind": "adjective",
+   "deltas": {
+    "output.loudness": -2.0
+   },
+   "note": ""
+  }
+ ]
+}

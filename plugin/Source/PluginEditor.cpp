@@ -86,6 +86,7 @@ juce::WebBrowserComponent::Options OmniVoiceEditor::makeOptions()
                     .withEventListener ("uiState", [this] (const juce::var& e) { proc.setUiState (e["json"].toString()); })
                     .withEventListener ("morph", [this] (const juce::var& e) { handleMorphCommand (e["cmd"].toString()); })
                     .withEventListener ("openAutoTune", [this] (const juce::var&) { showAutoTune (true); })
+                    .withEventListener ("sig", [this] (const juce::var& e) { handleSignatureCommand (e); })
                     .withEventListener ("openAudioSettings", [] (const juce::var&) {
                        #if JucePlugin_Build_Standalone
                         if (auto* holder = juce::StandalonePluginHolder::getInstance())
@@ -251,6 +252,7 @@ juce::var OmniVoiceEditor::buildTelemetry()
     o->setProperty ("pos", t.positionSec.load());
     o->setProperty ("cpu", proc.loadMeasurer.getLoadAsPercentage());
     o->setProperty ("morph", morphTelemetry());
+    o->setProperty ("sig", signatureLive());
     return juce::var (o);
 }
 
@@ -276,6 +278,14 @@ void OmniVoiceEditor::timerCallback()
         browser.emitEventIfBrowserIsVisible ("params", changed);
 
     browser.emitEventIfBrowserIsVisible ("telemetry", buildTelemetry());
+
+    // full Artist Signature state only when it changed (it carries analyses, chain, history, presets)
+    auto& ses = proc.getSignatureSession();
+    if (ses.getVersion() != sentSignatureVersion || ses.isBusy())
+    {
+        sentSignatureVersion = ses.getVersion();
+        browser.emitEventIfBrowserIsVisible ("sigState", ses.toVar());
+    }
 }
 
 //==============================================================================
@@ -449,4 +459,83 @@ void OmniVoiceEditor::mouseMove (const juce::MouseEvent& e)
 void OmniVoiceEditor::mouseExit (const juce::MouseEvent&)
 {
     if (hoverDrag) { hoverDrag = false; repaint (dockBounds()); }
+}
+
+//==============================================================================
+// Artist Signature Engine: UI commands
+//==============================================================================
+void OmniVoiceEditor::chooseFile (const juce::String& title, const juce::String& patterns, bool save, std::function<void (const juce::File&)> done)
+{
+    fileChooser = std::make_unique<juce::FileChooser> (title, juce::File::getSpecialLocation (juce::File::userMusicDirectory), patterns);
+    const int chooserFlags = (save ? juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting
+                                   : juce::FileBrowserComponent::openMode) | juce::FileBrowserComponent::canSelectFiles;
+    fileChooser->launchAsync (chooserFlags, [done] (const juce::FileChooser& fc) {
+        const auto f = fc.getResult();
+        if (f != juce::File()) done (f);
+    });
+}
+
+juce::var OmniVoiceEditor::signatureLive()
+{
+    auto* o = new juce::DynamicObject();
+    o->setProperty ("capturing", proc.isSignatureCapturing());
+    o->setProperty ("captured", proc.getSignatureCaptureSeconds());
+    o->setProperty ("captureMax", proc.getSignatureCaptureLimit());
+    o->setProperty ("compGr", proc.getSignatureChain().compGainReduction.load());
+    juce::Array<juce::var> peaks;
+    for (auto& p : proc.getSignatureChain().layerPeak) peaks.add (p.load());
+    o->setProperty ("layerPeaks", peaks);
+    o->setProperty ("order", proc.getSignatureOrder());
+    return juce::var (o);
+}
+
+void OmniVoiceEditor::handleSignatureCommand (const juce::var& e)
+{
+    auto& ses = proc.getSignatureSession();
+    const auto cmd = e["cmd"].toString();
+    const auto audio = juce::String ("*.wav;*.aif;*.aiff;*.flac;*.ogg;*.mp3");
+    if (cmd == "captureStart") proc.startSignatureCapture();
+    else if (cmd == "captureStop")
+    {
+        auto take = proc.stopSignatureCapture();
+        if (take.getNumSamples() > (int) (proc.getSampleRate() * 0.5))
+            ses.setSource (std::move (take), proc.getSampleRate(), "Captured take " + juce::Time::getCurrentTime().formatted ("%H:%M:%S"));
+    }
+    else if (cmd == "loadSource")
+        chooseFile ("Load a raw vocal", audio, false, [this] (const juce::File& f) { proc.getSignatureSession().loadSourceFile (f); });
+    else if (cmd == "loadReference")
+        chooseFile ("Load a reference song or vocal", audio, false, [this] (const juce::File& f) { proc.getSignatureSession().loadReferenceFile (f); });
+    else if (cmd == "clearReference") ses.clearReference();
+    else if (cmd == "generate") ses.request (e["prompt"].toString(), false);
+    else if (cmd == "followUp") ses.request (e["prompt"].toString(), true);
+    else if (cmd == "cancel") ses.cancel();
+    else if (cmd == "apply") ses.apply ((bool) e["force"]);
+    else if (cmd == "discard") ses.discard();
+    else if (cmd == "undo") ses.undo();
+    else if (cmd == "redo") ses.redo();
+    else if (cmd == "ab") ses.toggleAB();
+    else if (cmd == "restore") ses.restore ((int) e["index"]);
+    else if (cmd == "audition") ses.audition (e["which"].toString());
+    else if (cmd == "order") ses.setOrder (e["order"].toString());
+    else if (cmd == "presetSave") ses.savePreset (e["name"].toString().trim().isEmpty() ? juce::String ("Signature Preset") : e["name"].toString().trim());
+    else if (cmd == "presetLoad") ses.loadPreset (e["id"].toString());
+    else if (cmd == "presetRename") { ses.presets.rename (e["id"].toString(), e["name"].toString()); ses.sendChangeMessage(); sentSignatureVersion = 0; }
+    else if (cmd == "presetFavorite") { ses.presets.setFavorite (e["id"].toString(), (bool) e["favorite"]); sentSignatureVersion = 0; }
+    else if (cmd == "presetDuplicate") { juce::String id; ses.presets.duplicate (e["id"].toString(), id); sentSignatureVersion = 0; }
+    else if (cmd == "presetDelete") { ses.presets.remove (e["id"].toString()); sentSignatureVersion = 0; }
+    else if (cmd == "presetExport")
+    {
+        const auto id = e["id"].toString();
+        chooseFile ("Export preset", "*.ovlpreset", true, [this, id] (const juce::File& f) {
+            proc.getSignatureSession().presets.exportTo (id, f.withFileExtension ("ovlpreset"));
+        });
+    }
+    else if (cmd == "presetImport")
+        chooseFile ("Import preset", "*.ovlpreset", false, [this] (const juce::File& f) {
+            juce::String id;
+            proc.getSignatureSession().presets.importFrom (f, id);
+            sentSignatureVersion = 0;
+        });
+    else if (cmd == "revealPresets") { omni::sig::PresetManager::folder().createDirectory(); omni::sig::PresetManager::folder().revealToUser(); }
+    else if (cmd == "revealProfiles") { omni::sig::ProfileLibrary::userProfilesFolder().createDirectory(); omni::sig::ProfileLibrary::userProfilesFolder().revealToUser(); }
 }

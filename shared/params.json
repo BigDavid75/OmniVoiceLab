@@ -776,6 +776,1045 @@
    "type": "float",
    "default": 0.35,
    "unit": ""
+  },
+  {
+   "id": "sig_on",
+   "path": [
+    "sig",
+    "on"
+   ],
+   "name": "Signature Chain On",
+   "type": "bool",
+   "default": true
+  },
+  {
+   "id": "sig_eqOn",
+   "path": [
+    "sig",
+    "eqOn"
+   ],
+   "name": "EQ On",
+   "type": "bool",
+   "default": false
+  },
+  {
+   "id": "sig_eqHpf",
+   "path": [
+    "sig",
+    "eqHpf"
+   ],
+   "name": "EQ High-Pass",
+   "type": "float",
+   "default": 0.2,
+   "unit": ""
+  },
+  {
+   "id": "sig_eqLow",
+   "path": [
+    "sig",
+    "eqLow"
+   ],
+   "name": "EQ Low Shelf",
+   "type": "float",
+   "default": 0.5,
+   "unit": ""
+  },
+  {
+   "id": "sig_eqMudFreq",
+   "path": [
+    "sig",
+    "eqMudFreq"
+   ],
+   "name": "EQ Mud Freq",
+   "type": "float",
+   "default": 0.4,
+   "unit": ""
+  },
+  {
+   "id": "sig_eqMud",
+   "path": [
+    "sig",
+    "eqMud"
+   ],
+   "name": "EQ Mud",
+   "type": "float",
+   "default": 0.5,
+   "unit": ""
+  },
+  {
+   "id": "sig_eqResFreq",
+   "path": [
+    "sig",
+    "eqResFreq"
+   ],
+   "name": "EQ Resonance Freq",
+   "type": "float",
+   "default": 0.5,
+   "unit": ""
+  },
+  {
+   "id": "sig_eqRes",
+   "path": [
+    "sig",
+    "eqRes"
+   ],
+   "name": "EQ Resonance Cut",
+   "type": "float",
+   "default": 0.0,
+   "unit": ""
+  },
+  {
+   "id": "sig_eqResQ",
+   "path": [
+    "sig",
+    "eqResQ"
+   ],
+   "name": "EQ Resonance Q",
+   "type": "float",
+   "default": 0.5,
+   "unit": ""
+  },
+  {
+   "id": "sig_eqPresFreq",
+   "path": [
+    "sig",
+    "eqPresFreq"
+   ],
+   "name": "EQ Presence Freq",
+   "type": "float",
+   "default": 0.5,
+   "unit": ""
+  },
+  {
+   "id": "sig_eqPres",
+   "path": [
+    "sig",
+    "eqPres"
+   ],
+   "name": "EQ Presence",
+   "type": "float",
+   "default": 0.5,
+   "unit": ""
+  },
+  {
+   "id": "sig_eqAir",
+   "path": [
+    "sig",
+    "eqAir"
+   ],
+   "name": "EQ Air",
+   "type": "float",
+   "default": 0.5,
+   "unit": ""
+  },
+  {
+   "id": "sig_compOn",
+   "path": [
+    "sig",
+    "compOn"
+   ],
+   "name": "Compressor On",
+   "type": "bool",
+   "default": false
+  },
+  {
+   "id": "sig_compThresh",
+   "path": [
+    "sig",
+    "compThresh"
+   ],
+   "name": "Comp Threshold",
+   "type": "float",
+   "default": 0.6,
+   "unit": ""
+  },
+  {
+   "id": "sig_compRatio",
+   "path": [
+    "sig",
+    "compRatio"
+   ],
+   "name": "Comp Ratio",
+   "type": "float",
+   "default": 0.3,
+   "unit": ""
+  },
+  {
+   "id": "sig_compAttack",
+   "path": [
+    "sig",
+    "compAttack"
+   ],
+   "name": "Comp Attack",
+   "type": "float",
+   "default": 0.3,
+   "unit": ""
+  },
+  {
+   "id": "sig_compRelease",
+   "path": [
+    "sig",
+    "compRelease"
+   ],
+   "name": "Comp Release",
+   "type": "float",
+   "default": 0.4,
+   "unit": ""
+  },
+  {
+   "id": "sig_compMakeup",
+   "path": [
+    "sig",
+    "compMakeup"
+   ],
+   "name": "Comp Makeup",
+   "type": "float",
+   "default": 0.0,
+   "unit": ""
+  },
+  {
+   "id": "sig_satOn",
+   "path": [
+    "sig",
+    "satOn"
+   ],
+   "name": "Saturation On",
+   "type": "bool",
+   "default": false
+  },
+  {
+   "id": "sig_satMode",
+   "path": [
+    "sig",
+    "satMode"
+   ],
+   "name": "Saturation Mode",
+   "type": "choice",
+   "choices": [
+    "Tape",
+    "Tube"
+   ],
+   "default": "Tape"
+  },
+  {
+   "id": "sig_satDrive",
+   "path": [
+    "sig",
+    "satDrive"
+   ],
+   "name": "Saturation Drive",
+   "type": "float",
+   "default": 0.3,
+   "unit": ""
+  },
+  {
+   "id": "sig_satTone",
+   "path": [
+    "sig",
+    "satTone"
+   ],
+   "name": "Saturation Tone",
+   "type": "float",
+   "default": 0.5,
+   "unit": ""
+  },
+  {
+   "id": "sig_satMix",
+   "path": [
+    "sig",
+    "satMix"
+   ],
+   "name": "Saturation Mix",
+   "type": "float",
+   "default": 1.0,
+   "unit": ""
+  },
+  {
+   "id": "sig_dlyOn",
+   "path": [
+    "sig",
+    "dlyOn"
+   ],
+   "name": "Delay On",
+   "type": "bool",
+   "default": false
+  },
+  {
+   "id": "sig_dlyDiv",
+   "path": [
+    "sig",
+    "dlyDiv"
+   ],
+   "name": "Delay Division",
+   "type": "choice",
+   "choices": [
+    "1/16",
+    "1/8T",
+    "1/8",
+    "1/8D",
+    "1/4T",
+    "1/4",
+    "1/4D",
+    "1/2"
+   ],
+   "default": "1/4"
+  },
+  {
+   "id": "sig_dlyFeedback",
+   "path": [
+    "sig",
+    "dlyFeedback"
+   ],
+   "name": "Delay Feedback",
+   "type": "float",
+   "default": 0.35,
+   "unit": ""
+  },
+  {
+   "id": "sig_dlyTone",
+   "path": [
+    "sig",
+    "dlyTone"
+   ],
+   "name": "Delay Tone",
+   "type": "float",
+   "default": 0.5,
+   "unit": ""
+  },
+  {
+   "id": "sig_dlyPingPong",
+   "path": [
+    "sig",
+    "dlyPingPong"
+   ],
+   "name": "Delay Ping-Pong",
+   "type": "bool",
+   "default": true
+  },
+  {
+   "id": "sig_dlyReturn",
+   "path": [
+    "sig",
+    "dlyReturn"
+   ],
+   "name": "Delay Return",
+   "type": "float",
+   "default": 0.7,
+   "unit": ""
+  },
+  {
+   "id": "sig_verbOn",
+   "path": [
+    "sig",
+    "verbOn"
+   ],
+   "name": "Reverb On",
+   "type": "bool",
+   "default": false
+  },
+  {
+   "id": "sig_verbSize",
+   "path": [
+    "sig",
+    "verbSize"
+   ],
+   "name": "Reverb Size",
+   "type": "float",
+   "default": 0.6,
+   "unit": ""
+  },
+  {
+   "id": "sig_verbDamp",
+   "path": [
+    "sig",
+    "verbDamp"
+   ],
+   "name": "Reverb Damping",
+   "type": "float",
+   "default": 0.5,
+   "unit": ""
+  },
+  {
+   "id": "sig_verbPredelay",
+   "path": [
+    "sig",
+    "verbPredelay"
+   ],
+   "name": "Reverb Pre-Delay",
+   "type": "float",
+   "default": 0.25,
+   "unit": ""
+  },
+  {
+   "id": "sig_verbTone",
+   "path": [
+    "sig",
+    "verbTone"
+   ],
+   "name": "Reverb Tone",
+   "type": "float",
+   "default": 0.6,
+   "unit": ""
+  },
+  {
+   "id": "sig_verbReturn",
+   "path": [
+    "sig",
+    "verbReturn"
+   ],
+   "name": "Reverb Return",
+   "type": "float",
+   "default": 0.7,
+   "unit": ""
+  },
+  {
+   "id": "sig_width",
+   "path": [
+    "sig",
+    "width"
+   ],
+   "name": "Stereo Width",
+   "type": "float",
+   "default": 0.5,
+   "unit": ""
+  },
+  {
+   "id": "sig_out",
+   "path": [
+    "sig",
+    "out"
+   ],
+   "name": "Signature Output",
+   "type": "float",
+   "default": 0.5,
+   "unit": ""
+  },
+  {
+   "id": "sig_leadOn",
+   "path": [
+    "sig",
+    "leadOn"
+   ],
+   "name": "Lead Layer On",
+   "type": "bool",
+   "default": true
+  },
+  {
+   "id": "sig_leadGain",
+   "path": [
+    "sig",
+    "leadGain"
+   ],
+   "name": "Lead Gain",
+   "type": "float",
+   "default": 0.75,
+   "unit": ""
+  },
+  {
+   "id": "sig_leadPan",
+   "path": [
+    "sig",
+    "leadPan"
+   ],
+   "name": "Lead Pan",
+   "type": "float",
+   "default": 0.5,
+   "unit": ""
+  },
+  {
+   "id": "sig_leadMute",
+   "path": [
+    "sig",
+    "leadMute"
+   ],
+   "name": "Lead Mute",
+   "type": "bool",
+   "default": false
+  },
+  {
+   "id": "sig_leadSolo",
+   "path": [
+    "sig",
+    "leadSolo"
+   ],
+   "name": "Lead Solo",
+   "type": "bool",
+   "default": false
+  },
+  {
+   "id": "sig_leadTone",
+   "path": [
+    "sig",
+    "leadTone"
+   ],
+   "name": "Lead Tone",
+   "type": "float",
+   "default": 1.0,
+   "unit": ""
+  },
+  {
+   "id": "sig_leadVerb",
+   "path": [
+    "sig",
+    "leadVerb"
+   ],
+   "name": "Lead Reverb Send",
+   "type": "float",
+   "default": 0.0,
+   "unit": ""
+  },
+  {
+   "id": "sig_leadDly",
+   "path": [
+    "sig",
+    "leadDly"
+   ],
+   "name": "Lead Delay Send",
+   "type": "float",
+   "default": 0.0,
+   "unit": ""
+  },
+  {
+   "id": "sig_dblOn",
+   "path": [
+    "sig",
+    "dblOn"
+   ],
+   "name": "Double Layer On",
+   "type": "bool",
+   "default": false
+  },
+  {
+   "id": "sig_dblGain",
+   "path": [
+    "sig",
+    "dblGain"
+   ],
+   "name": "Double Gain",
+   "type": "float",
+   "default": 0.6,
+   "unit": ""
+  },
+  {
+   "id": "sig_dblPan",
+   "path": [
+    "sig",
+    "dblPan"
+   ],
+   "name": "Double Pan",
+   "type": "float",
+   "default": 0.2,
+   "unit": ""
+  },
+  {
+   "id": "sig_dblMute",
+   "path": [
+    "sig",
+    "dblMute"
+   ],
+   "name": "Double Mute",
+   "type": "bool",
+   "default": false
+  },
+  {
+   "id": "sig_dblSolo",
+   "path": [
+    "sig",
+    "dblSolo"
+   ],
+   "name": "Double Solo",
+   "type": "bool",
+   "default": false
+  },
+  {
+   "id": "sig_dblTone",
+   "path": [
+    "sig",
+    "dblTone"
+   ],
+   "name": "Double Tone",
+   "type": "float",
+   "default": 0.8,
+   "unit": ""
+  },
+  {
+   "id": "sig_dblVerb",
+   "path": [
+    "sig",
+    "dblVerb"
+   ],
+   "name": "Double Reverb Send",
+   "type": "float",
+   "default": 0.0,
+   "unit": ""
+  },
+  {
+   "id": "sig_dblDly",
+   "path": [
+    "sig",
+    "dblDly"
+   ],
+   "name": "Double Delay Send",
+   "type": "float",
+   "default": 0.0,
+   "unit": ""
+  },
+  {
+   "id": "sig_hupOn",
+   "path": [
+    "sig",
+    "hupOn"
+   ],
+   "name": "Harmony Up Layer On",
+   "type": "bool",
+   "default": false
+  },
+  {
+   "id": "sig_hupGain",
+   "path": [
+    "sig",
+    "hupGain"
+   ],
+   "name": "Harmony Up Gain",
+   "type": "float",
+   "default": 0.6,
+   "unit": ""
+  },
+  {
+   "id": "sig_hupPan",
+   "path": [
+    "sig",
+    "hupPan"
+   ],
+   "name": "Harmony Up Pan",
+   "type": "float",
+   "default": 0.3,
+   "unit": ""
+  },
+  {
+   "id": "sig_hupMute",
+   "path": [
+    "sig",
+    "hupMute"
+   ],
+   "name": "Harmony Up Mute",
+   "type": "bool",
+   "default": false
+  },
+  {
+   "id": "sig_hupSolo",
+   "path": [
+    "sig",
+    "hupSolo"
+   ],
+   "name": "Harmony Up Solo",
+   "type": "bool",
+   "default": false
+  },
+  {
+   "id": "sig_hupTone",
+   "path": [
+    "sig",
+    "hupTone"
+   ],
+   "name": "Harmony Up Tone",
+   "type": "float",
+   "default": 0.8,
+   "unit": ""
+  },
+  {
+   "id": "sig_hupVerb",
+   "path": [
+    "sig",
+    "hupVerb"
+   ],
+   "name": "Harmony Up Reverb Send",
+   "type": "float",
+   "default": 0.0,
+   "unit": ""
+  },
+  {
+   "id": "sig_hupDly",
+   "path": [
+    "sig",
+    "hupDly"
+   ],
+   "name": "Harmony Up Delay Send",
+   "type": "float",
+   "default": 0.0,
+   "unit": ""
+  },
+  {
+   "id": "sig_hdnOn",
+   "path": [
+    "sig",
+    "hdnOn"
+   ],
+   "name": "Harmony Down Layer On",
+   "type": "bool",
+   "default": false
+  },
+  {
+   "id": "sig_hdnGain",
+   "path": [
+    "sig",
+    "hdnGain"
+   ],
+   "name": "Harmony Down Gain",
+   "type": "float",
+   "default": 0.6,
+   "unit": ""
+  },
+  {
+   "id": "sig_hdnPan",
+   "path": [
+    "sig",
+    "hdnPan"
+   ],
+   "name": "Harmony Down Pan",
+   "type": "float",
+   "default": 0.7,
+   "unit": ""
+  },
+  {
+   "id": "sig_hdnMute",
+   "path": [
+    "sig",
+    "hdnMute"
+   ],
+   "name": "Harmony Down Mute",
+   "type": "bool",
+   "default": false
+  },
+  {
+   "id": "sig_hdnSolo",
+   "path": [
+    "sig",
+    "hdnSolo"
+   ],
+   "name": "Harmony Down Solo",
+   "type": "bool",
+   "default": false
+  },
+  {
+   "id": "sig_hdnTone",
+   "path": [
+    "sig",
+    "hdnTone"
+   ],
+   "name": "Harmony Down Tone",
+   "type": "float",
+   "default": 0.8,
+   "unit": ""
+  },
+  {
+   "id": "sig_hdnVerb",
+   "path": [
+    "sig",
+    "hdnVerb"
+   ],
+   "name": "Harmony Down Reverb Send",
+   "type": "float",
+   "default": 0.0,
+   "unit": ""
+  },
+  {
+   "id": "sig_hdnDly",
+   "path": [
+    "sig",
+    "hdnDly"
+   ],
+   "name": "Harmony Down Delay Send",
+   "type": "float",
+   "default": 0.0,
+   "unit": ""
+  },
+  {
+   "id": "sig_oupOn",
+   "path": [
+    "sig",
+    "oupOn"
+   ],
+   "name": "Octave Up Layer On",
+   "type": "bool",
+   "default": false
+  },
+  {
+   "id": "sig_oupGain",
+   "path": [
+    "sig",
+    "oupGain"
+   ],
+   "name": "Octave Up Gain",
+   "type": "float",
+   "default": 0.6,
+   "unit": ""
+  },
+  {
+   "id": "sig_oupPan",
+   "path": [
+    "sig",
+    "oupPan"
+   ],
+   "name": "Octave Up Pan",
+   "type": "float",
+   "default": 0.4,
+   "unit": ""
+  },
+  {
+   "id": "sig_oupMute",
+   "path": [
+    "sig",
+    "oupMute"
+   ],
+   "name": "Octave Up Mute",
+   "type": "bool",
+   "default": false
+  },
+  {
+   "id": "sig_oupSolo",
+   "path": [
+    "sig",
+    "oupSolo"
+   ],
+   "name": "Octave Up Solo",
+   "type": "bool",
+   "default": false
+  },
+  {
+   "id": "sig_oupTone",
+   "path": [
+    "sig",
+    "oupTone"
+   ],
+   "name": "Octave Up Tone",
+   "type": "float",
+   "default": 0.8,
+   "unit": ""
+  },
+  {
+   "id": "sig_oupVerb",
+   "path": [
+    "sig",
+    "oupVerb"
+   ],
+   "name": "Octave Up Reverb Send",
+   "type": "float",
+   "default": 0.0,
+   "unit": ""
+  },
+  {
+   "id": "sig_oupDly",
+   "path": [
+    "sig",
+    "oupDly"
+   ],
+   "name": "Octave Up Delay Send",
+   "type": "float",
+   "default": 0.0,
+   "unit": ""
+  },
+  {
+   "id": "sig_odnOn",
+   "path": [
+    "sig",
+    "odnOn"
+   ],
+   "name": "Octave Down Layer On",
+   "type": "bool",
+   "default": false
+  },
+  {
+   "id": "sig_odnGain",
+   "path": [
+    "sig",
+    "odnGain"
+   ],
+   "name": "Octave Down Gain",
+   "type": "float",
+   "default": 0.6,
+   "unit": ""
+  },
+  {
+   "id": "sig_odnPan",
+   "path": [
+    "sig",
+    "odnPan"
+   ],
+   "name": "Octave Down Pan",
+   "type": "float",
+   "default": 0.6,
+   "unit": ""
+  },
+  {
+   "id": "sig_odnMute",
+   "path": [
+    "sig",
+    "odnMute"
+   ],
+   "name": "Octave Down Mute",
+   "type": "bool",
+   "default": false
+  },
+  {
+   "id": "sig_odnSolo",
+   "path": [
+    "sig",
+    "odnSolo"
+   ],
+   "name": "Octave Down Solo",
+   "type": "bool",
+   "default": false
+  },
+  {
+   "id": "sig_odnTone",
+   "path": [
+    "sig",
+    "odnTone"
+   ],
+   "name": "Octave Down Tone",
+   "type": "float",
+   "default": 0.8,
+   "unit": ""
+  },
+  {
+   "id": "sig_odnVerb",
+   "path": [
+    "sig",
+    "odnVerb"
+   ],
+   "name": "Octave Down Reverb Send",
+   "type": "float",
+   "default": 0.0,
+   "unit": ""
+  },
+  {
+   "id": "sig_odnDly",
+   "path": [
+    "sig",
+    "odnDly"
+   ],
+   "name": "Octave Down Delay Send",
+   "type": "float",
+   "default": 0.0,
+   "unit": ""
+  },
+  {
+   "id": "sig_atmOn",
+   "path": [
+    "sig",
+    "atmOn"
+   ],
+   "name": "Atmos Layer On",
+   "type": "bool",
+   "default": false
+  },
+  {
+   "id": "sig_atmGain",
+   "path": [
+    "sig",
+    "atmGain"
+   ],
+   "name": "Atmos Gain",
+   "type": "float",
+   "default": 0.6,
+   "unit": ""
+  },
+  {
+   "id": "sig_atmPan",
+   "path": [
+    "sig",
+    "atmPan"
+   ],
+   "name": "Atmos Pan",
+   "type": "float",
+   "default": 0.5,
+   "unit": ""
+  },
+  {
+   "id": "sig_atmMute",
+   "path": [
+    "sig",
+    "atmMute"
+   ],
+   "name": "Atmos Mute",
+   "type": "bool",
+   "default": false
+  },
+  {
+   "id": "sig_atmSolo",
+   "path": [
+    "sig",
+    "atmSolo"
+   ],
+   "name": "Atmos Solo",
+   "type": "bool",
+   "default": false
+  },
+  {
+   "id": "sig_atmTone",
+   "path": [
+    "sig",
+    "atmTone"
+   ],
+   "name": "Atmos Tone",
+   "type": "float",
+   "default": 0.8,
+   "unit": ""
+  },
+  {
+   "id": "sig_atmVerb",
+   "path": [
+    "sig",
+    "atmVerb"
+   ],
+   "name": "Atmos Reverb Send",
+   "type": "float",
+   "default": 0.0,
+   "unit": ""
+  },
+  {
+   "id": "sig_atmDly",
+   "path": [
+    "sig",
+    "atmDly"
+   ],
+   "name": "Atmos Delay Send",
+   "type": "float",
+   "default": 0.0,
+   "unit": ""
+  },
+  {
+   "id": "sig_hupInterval",
+   "path": [
+    "sig",
+    "hupInterval"
+   ],
+   "name": "Harmony Up Interval",
+   "type": "choice",
+   "choices": [
+    "3rd",
+    "4th",
+    "5th",
+    "6th"
+   ],
+   "default": "3rd"
+  },
+  {
+   "id": "sig_hdnInterval",
+   "path": [
+    "sig",
+    "hdnInterval"
+   ],
+   "name": "Harmony Down Interval",
+   "type": "choice",
+   "choices": [
+    "3rd",
+    "4th",
+    "5th",
+    "6th"
+   ],
+   "default": "3rd"
   }
  ]
 }

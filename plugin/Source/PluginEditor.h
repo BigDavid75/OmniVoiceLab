@@ -66,5 +66,12 @@ private:
 
     juce::ComponentBoundsConstrainer constrainer;
 
+    // Artist Signature Engine bridge
+    void handleSignatureCommand (const juce::var& e);
+    void chooseFile (const juce::String& title, const juce::String& patterns, bool save, std::function<void (const juce::File&)> done);
+    juce::var signatureLive();
+    std::unique_ptr<juce::FileChooser> fileChooser;
+    uint32_t sentSignatureVersion = 0;
+
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (OmniVoiceEditor)
 };

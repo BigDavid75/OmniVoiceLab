@@ -21,6 +21,10 @@ juce::StringArray OnnxRuntime::libraryNames()
 
 OnnxRuntime::OnnxRuntime()
 {
+   #if ! OMNI_WITH_ONNX
+    error = "this build was compiled without ONNX Runtime (OMNI_WITH_ONNX=OFF)";
+    return;
+   #else
     // 1) next to the plug-in binary, 2) <bundle>/Contents/Frameworks (macOS), 3) <bundle>/Contents/Resources
     const auto exe = juce::File::getSpecialLocation (juce::File::currentExecutableFile);
     juce::Array<juce::File> dirs { exe.getParentDirectory(),
@@ -78,5 +82,6 @@ OnnxRuntime::OnnxRuntime()
         error = e.what();
         api = nullptr;
     }
+   #endif
 }
 } // namespace omni::ai

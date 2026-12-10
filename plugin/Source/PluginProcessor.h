@@ -10,6 +10,8 @@
 #include "AutoTune/DSP/AutoTuneEngine.h"
 #include "AutoTune/Graph/GraphTimelineData.h"
 #include "AutoTune/Graph/UndoableGraphActions.h"
+#include "Signature/SignatureChain.h"
+#include "Signature/SignatureSession.h"
 #include "ai_engine/VoiceConversionEngine.h"
 #include "dsp/Mutator.h"
 #include "dsp/Choir.h"
@@ -52,6 +54,28 @@ public:
     const std::vector<omni::at::VisPoint>& getVisHistory() const noexcept { return visHistory; }
     int getAutoTuneLatency() const noexcept { return reportedLatency; }
 
+    //==============================================================================
+    // Artist Signature Engine
+    omni::sig::SignatureChain& getSignatureChain() noexcept { return signature; }
+    omni::sig::SignatureSession& getSignatureSession() noexcept { jassert (session != nullptr); return *session; }
+    void setSignatureOrder (const juce::String& order);
+    juce::String getSignatureOrder() const { return omni::sig::SignatureChain::orderToString (signature.getOrder()); }
+    double getHostTempo() const noexcept { return autoTune.tracker.tempo.load(); }
+    /** Plays `buffer` (stereo) in place of the plug-in output, looped; nullptr stops. Returns once the audio
+        thread no longer reads the previous buffer, so the caller may free it. Message thread. */
+    void setSignatureAudition (const juce::AudioBuffer<float>* buffer);
+    void startSignatureCapture();
+    juce::AudioBuffer<float> stopSignatureCapture();
+    bool isSignatureCapturing() const noexcept { return sigCapturing.load(); }
+    double getSignatureCaptureSeconds() const noexcept { return sr > 0 ? sigCapturePos.load() / sr : 0.0; }
+    double getSignatureCaptureLimit() const noexcept { return kSigCaptureSeconds; }
+    /** Largest |sample| of the last block before the master limiter / safety ceiling (lets the AI refiner see true overs). */
+    float getPreCeilingPeak() const noexcept { return preCeilingPeak.load (std::memory_order_relaxed); }
+    /** Make-up gain of the master juce::dsp::Limiter at its -1 dB threshold: 3.75 dB (internal 4:1 stage
+        compensation) + 1 dB (threshold compensation); it then hard-clips at 0 dBFS. Transients therefore
+        leave the master about this much louder than they enter it. */
+    static constexpr float kMasterLimiterMakeupDb = 4.75f;
+
     void startCapture();               // Idle/Ready/Error -> Capturing
     void stopCaptureAndProcess();      // Capturing -> Processing (launches startAIInference)
     void cancelInference();            // Processing -> Idle
@@ -60,7 +84,10 @@ public:
     MorphStatus getMorphStatus() const; // message thread
     juce::File getMorphOutputFile() const;
 
-    OmniVoiceProcessor();
+    /** OfflineRender: a private instance used by the Artist Signature Engine to render auditions with the
+        real DSP chain (no timers, no session). */
+    enum class Role { Plugin, OfflineRender };
+    explicit OmniVoiceProcessor (Role role = Role::Plugin);
     ~OmniVoiceProcessor() override;
 
     void prepareToPlay (double sampleRate, int samplesPerBlock) override;
@@ -150,6 +177,18 @@ private:
     juce::UndoManager graphUndo { 4000000, 200 };
     omni::at::ABState abState;
     omni::at::AutoTuneEngine autoTune { atParams, keyboard, graphBuffer };
+
+    // ---- Artist Signature Engine ----
+    const Role role;
+    omni::sig::SignatureChain signature;
+    std::unique_ptr<omni::sig::SignatureSession> session;
+    std::atomic<const juce::AudioBuffer<float>*> sigAudition { nullptr }, sigAuditionInUse { nullptr };
+    std::atomic<int> sigAuditionPos { 0 };
+    juce::AudioBuffer<float> sigCapture;            // raw stereo input for analysis (allocated on first capture)
+    std::atomic<bool> sigCapturing { false };
+    std::atomic<int> sigCapturePos { 0 };
+    static constexpr double kSigCaptureSeconds = 180.0;
+    std::atomic<float> preCeilingPeak { 0.0f };
     std::atomic<bool> graphDirty { true };
     int reportedLatency = -1;
     std::vector<omni::at::VisPoint> visHistory;

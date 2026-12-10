@@ -47,6 +47,8 @@ public:
 
     TimelineTracker tracker;
     std::atomic<float> lastCents { 0.0f }; // deviation of the input from its target (for the meter)
+    /** Corrected output pitch of the lead in Hz (0 = unvoiced). Audio thread. */
+    float getOutputHz() const noexcept { return outputHz; }
 
 private:
     void onEstimate (int offset) noexcept;
@@ -71,6 +73,7 @@ private:
     bool enabled = true, classic = false, formantCorrection = true;
     Mode mode = Mode::Auto;
     float transpose = 0.0f, throat = 1.0f, graphRetuneMs = 20.0f;
+    float outputHz = 0.0f;
     float gain = 1.0f, gainTarget = 1.0f, graphNoteAge = 0.0f, graphLastTarget = 0.0f;
     omni::PitchRing* ring = nullptr;
 

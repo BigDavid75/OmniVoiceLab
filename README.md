@@ -29,6 +29,8 @@ Click **Start audio engine** (browsers need a user gesture before audio can play
 | **Mutator** | Ring modulator (sine, square or triangle carrier), a waveshaper (soft drive, bit-crush staircase or monster saturation) and a sweepable **Shift** filter, plus **Amount** wet/dry | Weathered-metal panels (procedural SVG noise), with a live modulation ring around the Ring Mod dial |
 | **Choir** | 8 modulated delay/pan/filter taps. Each tap is fed by 4 of the 32 voice nodes, using their average position for pan, delay and air absorption | Perspective 3D room with **32 draggable voice nodes** and the spread/depth zone shown on the floor |
 
+**Artist Signature Engine** (plug-in, **✦ SIGNATURE** in the header): describe a sound (*"make my vocals sound like Travis Scott"*, *"darker and wider"*) or load a reference track. The engine analyses your take and builds a chain from the real modules plus a new Signature stage (EQ, compressor, saturation, 7 vocal layers, delay, reverb, width). It renders the chain offline, measures the result and refines it, and nothing changes in your session until you click Apply. Artist references are translated into production techniques; your own voice is never replaced. See [docs/SIGNATURE.md](docs/SIGNATURE.md).
+
 **Master dock:** an Input/Output waveform with stereo L/R peak meters; a 60-band log **Spectral/Vibe** analyser (hover to read values, click for peak-hold); and four **X/Y macro pads**:
 
 - **Vibe:** Air, Warmth, Presence and retune speed
@@ -83,12 +85,13 @@ plugin/
   Source/PluginEditor     WebView host; serves the embedded UI; JS <-> C++ events; 30 Hz telemetry (meters, FFT, pitch)
   Source/AutoTune/        Auto-Tune Pro module: DSP (YIN/MPM, PSOLA + Signalsmith Stretch, quantizer, vibrato), Graph (timeline, notes, undo), UI (native Auto + Graph editors) - see docs/AUTOTUNE.md
   Source/dsp/             VocalPrep, Mutator, Choir, Biquad (PitchEngine.h: shifter used by Metamorph's DSP fallback)
+  Source/Signature/       Artist Signature Engine: analyser (BS.1770, F0, key, LTAS…), interpreter + chain generator, offline render/refine session, presets, DSP stage - see docs/SIGNATURE.md
   Source/ai_engine/       Metamorph offline AI: ONNX Runtime loader, voice conversion engine, F0, sibilance splitter
 ml/export_model.py        PyTorch ContentVec + RVC v2 NSF-HiFiGAN model -> ONNX (see docs/METAMORPH.md)
-  Tests/DspTests.cpp      offline tests: tuning accuracy, scale quantise, transpose, stability, bypass, CPU, state
+  Tests/DspTests.cpp      offline tests: tuning accuracy, scale quantise, transpose, stability, bypass, CPU, state, Metamorph, Artist Signature acceptance tests
 ```
 
-All 33 parameters are host-automatable and saved with the DAW project. The preset name, macro pad positions and the 32 choir voice positions are saved alongside them. The UI talks to the processor through `src/audio/pluginBridge.ts`; in the browser, the same components run on the Web Audio engine instead (`src/audio/host.ts` picks the backend).
+All parameters (158, including the 95 `sig_*` Signature parameters) are host-automatable and saved with the DAW project. The preset name, macro pad positions and the 32 choir voice positions are saved alongside them. The UI talks to the processor through `src/audio/pluginBridge.ts`; in the browser, the same components run on the Web Audio engine instead (`src/audio/host.ts` picks the backend).
 
 ### Build locally
 
@@ -102,6 +105,7 @@ cmake --build build --config Release
 
 - Outputs are in `build/plugin/OmniVoiceLab_artefacts/Release/{AU,VST3,Standalone}`.
 - **Windows:** first run `nuget install Microsoft.Web.WebView2 -OutputDirectory packages` and add `-DJUCE_WEBVIEW2_PACKAGE_LOCATION=%CD%/packages` when you configure.
+- **Without ONNX Runtime:** add `-DOMNI_WITH_ONNX=OFF` to skip the ONNX Runtime download (for offline or firewalled builds). Metamorph then always uses its DSP fallback. CI builds with ONNX on.
 - **Linux:** install `libwebkit2gtk-4.1-dev libgtk-3-dev libasound2-dev` and the X11/freetype dev packages (the full list is in `.github/workflows/plugin.yml`).
 
 ### CI / releases
