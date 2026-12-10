@@ -3,6 +3,7 @@
 #include "ai_engine/F0Extractor.h"
 #include "ai_engine/OnnxRuntimeLoader.h"
 #include <cstdio>
+#include <exception>
 #include "AutoTune/DSP/AutoQuantizer.h"
 #include "AutoTune/DSP/VibratoLFO.h"
 #include "AutoTune/DSP/PitchDetector.h"
@@ -205,13 +206,33 @@ void isolateTune (OmniVoiceProcessor& p)
 }
 } // namespace
 
+static int runAllTests();
+
 int main()
+{
+    std::setvbuf (stdout, nullptr, _IONBF, 0); // keep partial output if a test crashes (stdout is fully buffered when piped on Windows)
+    try
+    {
+        return runAllTests();
+    }
+    catch (const std::exception& e)
+    {
+        std::printf ("\nUNCAUGHT EXCEPTION: %s\n", e.what());
+    }
+    catch (...)
+    {
+        std::printf ("\nUNCAUGHT NON-STD EXCEPTION\n");
+    }
+    return 1;
+}
+
+static int runAllTests()
 {
     juce::ScopedJuceInitialiser_GUI init;
     const double sr = 48000.0;
 
     {
-        OmniVoiceProcessor p;
+        auto pOwner = std::make_unique<OmniVoiceProcessor>(); auto& p = *pOwner;
         p.setPlayConfigDetails (2, 2, sr, 256);
         p.prepareToPlay (sr, 256);
         isolateTune (p);
@@ -226,7 +247,7 @@ int main()
         check (std::abs (cents) < 12.0, "Auto-Tune pulls A4+35c to A4 (cents error)", cents);
     }
     {
-        OmniVoiceProcessor p;
+        auto pOwner = std::make_unique<OmniVoiceProcessor>(); auto& p = *pOwner;
         p.setPlayConfigDetails (2, 2, sr, 256);
         p.prepareToPlay (sr, 256);
         isolateTune (p);
@@ -240,7 +261,7 @@ int main()
         check (std::abs (midi - nearest) < 0.15 && (pc == 7 || pc == 9), "C-major quantise of G#3 lands on G or A (midi)", midi);
     }
     {
-        OmniVoiceProcessor p;
+        auto pOwner = std::make_unique<OmniVoiceProcessor>(); auto& p = *pOwner;
         p.setPlayConfigDetails (2, 2, sr, 256);
         p.prepareToPlay (sr, 256);
         isolateTune (p);
@@ -251,7 +272,7 @@ int main()
         check (std::abs (1200.0 * std::log2 (f / 440.0)) < 15.0, "Pitch dial +12 st turns A3 into A4 (Hz)", f);
     }
     {
-        OmniVoiceProcessor p; // full default patch, every module on
+        auto pOwner = std::make_unique<OmniVoiceProcessor>(); auto& p = *pOwner; // full default patch, every module on
         p.setPlayConfigDetails (2, 2, sr, 512);
         p.prepareToPlay (sr, 512);
         for (int mode = 0; mode < 3; ++mode)
@@ -284,13 +305,13 @@ int main()
         check (ms < 7000.0, "Realtime factor: ms to process 10 s (all modules)", ms);
     }
     {
-        OmniVoiceProcessor a;
+        auto aOwner = std::make_unique<OmniVoiceProcessor>(); auto& a = *aOwner;
         set (a, "prep_air", 0.9f);
         set (a, "morph_model", 3.0f);
         a.setUiState (R"({"preset":"TEST","voices":[{"x":0.5,"z":0.25}]})");
         juce::MemoryBlock mb;
         a.getStateInformation (mb);
-        OmniVoiceProcessor b;
+        auto bOwner = std::make_unique<OmniVoiceProcessor>(); auto& b = *bOwner;
         b.setStateInformation (mb.getData(), (int) mb.getSize());
         const bool ok = std::abs (b.apvts.getRawParameterValue ("prep_air")->load() - 0.9f) < 1e-4f
                         && (int) b.apvts.getRawParameterValue ("morph_model")->load() == 3
@@ -407,7 +428,7 @@ int main()
     }
     {
         // High Quality (Signalsmith Stretch) correction + latency report
-        OmniVoiceProcessor p;
+        auto pOwner = std::make_unique<OmniVoiceProcessor>(); auto& p = *pOwner;
         isolateTune (p);
         set (p, "tune_quality", 1.0f);
         set (p, "tune_speed", 0.0f); set (p, "tune_flex", 0.0f); set (p, "tune_scale", 0.0f); set (p, "tune_vibrato", 0.0f);
@@ -431,7 +452,7 @@ int main()
             return num / den * sr / 8192.0;
         };
         auto renderThroat = [&] (float throatNorm) {
-            OmniVoiceProcessor p;
+            auto pOwner = std::make_unique<OmniVoiceProcessor>(); auto& p = *pOwner;
             isolateTune (p);
             set (p, "tune_scale", 0.0f);
             set (p, "tune_throat", throatNorm);
@@ -446,7 +467,7 @@ int main()
     }
     {
         // Graph Mode end to end: Track Pitch -> Make Notes -> edit -> Graph playback -> undo -> curve -> recall
-        OmniVoiceProcessor p;
+        auto pOwner = std::make_unique<OmniVoiceProcessor>(); auto& p = *pOwner;
         isolateTune (p);
         set (p, "tune_scale", 1.0f); // C major
         p.setPlayConfigDetails (2, 2, sr, 256);
@@ -508,7 +529,7 @@ int main()
         p.getStateInformation (mb);
         if (auto dump = juce::SystemStats::getEnvironmentVariable ("OMNI_DUMP_STATE", {}); dump.isNotEmpty())
             juce::File (dump).replaceWithText (mb.toBase64Encoding());
-        OmniVoiceProcessor q;
+        auto qOwner = std::make_unique<OmniVoiceProcessor>(); auto& q = *qOwner;
         q.setStateInformation (mb.getData(), (int) mb.getSize());
         q.syncAutoTune();
         const bool recalled = q.getGraph().notes().size() == 2 && q.getGraph().curves().size() == 1
@@ -607,7 +628,7 @@ int main()
         }
 
         // ---- full session workflow on the live plug-in ----
-        OmniVoiceProcessor p;
+        auto pOwner = std::make_unique<OmniVoiceProcessor>(); auto& p = *pOwner;
         p.setPlayConfigDetails (2, 2, sr, 512);
         p.prepareToPlay (sr, 512);
         auto& ses = p.getSignatureSession();
@@ -787,7 +808,7 @@ int main()
         {
             juce::MemoryBlock mb;
             p.getStateInformation (mb);
-            OmniVoiceProcessor q;
+            auto qOwner = std::make_unique<OmniVoiceProcessor>(); auto& q = *qOwner;
             q.setStateInformation (mb.getData(), (int) mb.getSize());
             check (q.getSignatureOrder() == p.getSignatureOrder() && ! q.getSignatureSession().toVar()["history"].getArray()->isEmpty()
                    && std::abs (q.apvts.getRawParameterValue ("sig_width")->load() - p.apvts.getRawParameterValue ("sig_width")->load()) < 1e-4f,
@@ -796,7 +817,7 @@ int main()
 
         // reference audio matching: move the take toward a reference's tonal balance
         {
-            OmniVoiceProcessor r;
+            auto rOwner = std::make_unique<OmniVoiceProcessor>(); auto& r = *rOwner;
             r.setPlayConfigDetails (2, 2, sr, 512);
             r.prepareToPlay (sr, 512);
             auto& rs = r.getSignatureSession();
@@ -812,7 +833,7 @@ int main()
 
         // different recording conditions all produce working chains
         {
-            OmniVoiceProcessor r;
+            auto rOwner = std::make_unique<OmniVoiceProcessor>(); auto& r = *rOwner;
             r.setPlayConfigDetails (2, 2, sr, 512);
             r.prepareToPlay (sr, 512);
             auto& rs = r.getSignatureSession();
@@ -909,7 +930,7 @@ int main()
     }
     {
         // full processor workflow: capture -> stop -> background inference -> WAV in the temp folder
-        OmniVoiceProcessor p;
+        auto pOwner = std::make_unique<OmniVoiceProcessor>(); auto& p = *pOwner;
         p.setPlayConfigDetails (2, 2, sr, 512);
         p.prepareToPlay (sr, 512);
         for (auto id : { "prep_on", "tune_on", "mut_on", "choir_on" }) set (p, id, 0.0f);

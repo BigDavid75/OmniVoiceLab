@@ -116,7 +116,9 @@ OfflineRenderer::Result OfflineRenderer::render (const juce::AudioBuffer<float>&
 {
     Result res;
     constexpr int block = 512;
-    OmniVoiceProcessor p (OmniVoiceProcessor::Role::OfflineRender);
+    // Heap-allocated: the processor is ~280 KB, too large for a worker thread stack on Windows (1 MB default).
+    auto pOwner = std::make_unique<OmniVoiceProcessor> (OmniVoiceProcessor::Role::OfflineRender);
+    auto& p = *pOwner;
     p.setPlayConfigDetails (2, 2, sr, block);
     for (const auto& [id, v] : params)
         if (auto* prm = dynamic_cast<juce::RangedAudioParameter*> (p.apvts.getParameter (id)))
